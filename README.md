@@ -6,10 +6,9 @@ Consumes a `SiteAsset` (schema + frontmatter + AST) produced by `markplus_core` 
 
 | Target | How |
 |---|---|
-| **HTML** | AST → Tera `*.html.jinja` template → `.html` string |
-| **Typst source** | AST → Tera `*.typ.jinja` template → `.typ` string |
+| **HTML** | AST → MiniJinja `*.html.jinja` template → `.html` string |
+| **Typst source** | AST → MiniJinja `*.typ.jinja` template → `.typ` string |
 | **PDF (native)** | Typst source → `typst-as-lib` → PDF bytes |
-| **PDF (wasm)** | Typst source → embedded `WasmWorld` → PDF bytes (`--features wasm`, ~30 MB) |
 
 ## Quick start
 
@@ -30,7 +29,7 @@ let pdf_bytes = engine.compile_pdf(&typst_src)?;
 | Feature | Default | Description |
 |---|---|---|
 | _(none)_ | ✓ | Native HTML + Typst + PDF |
-| `wasm` | off | Adds `wasm-bindgen` exports + in-browser PDF via embedded fonts |
+| `wasm` | off | Adds `wasm-bindgen` exports for HTML, Typst, and Markdown strings |
 
 ## Template directory
 
@@ -60,12 +59,10 @@ Markdown → markplus_core → SiteAsset
                                │
                            .typ source
                                │
-                 ┌─────────────┴─────────────┐
-                 │ native                    │ wasm
-          typst-as-lib                  WasmWorld
-          + system fonts           + Liberation fonts
-                 │                           │
-                 └──────────── PDF bytes ────┘
+                          typst-as-lib
+                         + system fonts
+                               │
+                        └── PDF bytes ──┘
 ```
 
 ## Example

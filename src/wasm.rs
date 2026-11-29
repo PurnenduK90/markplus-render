@@ -17,15 +17,11 @@
 //!
 //! await init();
 //!
-//! const templates = {
-//!   "default/article.html.jinja": htmlTemplateStr,
-//!   "default/article.typ.jinja":  typstTemplateStr,
-//! };
-//! const renderer = new MarkplusRenderWasm(templates);
+//! const renderer = new MarkplusRenderWasm();
 //!
-//! const html = renderer.render_html(assetJson, "default/article.html.jinja");
-//! const typ  = renderer.render_typst(assetJson, "default/article.typ.jinja");
-//! const pdf  = renderer.compile_pdf_from_asset(assetJson, "default/article.typ.jinja");
+//! const html_body = renderer.render_html(astJson);
+//! const typ_body  = renderer.render_typst(astJson);
+//! const md_body   = renderer.render_markdown(astJson);
 //! ```
 
 use serde_json::Value;
@@ -47,14 +43,32 @@ impl MarkplusRenderWasm {
         Ok(MarkplusRenderWasm)
     }
 
-    /// Render HTML from a [`SiteAsset`] JSON object.
-    ///
-    /// This converts the JSON AST `body` directly into raw HTML block strings.
+    /// Render HTML from an AST JSON array.
     pub fn render_html(&self, ast_json: JsValue) -> Result<String, JsValue> {
         let ast: Vec<Value> = serde_wasm_bindgen::from_value(ast_json)?;
         let mut out = String::new();
         for node in &ast {
             crate::blocks::render_html_node(node, &mut out);
+        }
+        Ok(out)
+    }
+
+    /// Render Typst from an AST JSON array.
+    pub fn render_typst(&self, ast_json: JsValue) -> Result<String, JsValue> {
+        let ast: Vec<Value> = serde_wasm_bindgen::from_value(ast_json)?;
+        let mut out = String::new();
+        for node in &ast {
+            crate::blocks::render_typst_node(node, &mut out);
+        }
+        Ok(out)
+    }
+
+    /// Render Markdown from an AST JSON array.
+    pub fn render_markdown(&self, ast_json: JsValue) -> Result<String, JsValue> {
+        let ast: Vec<Value> = serde_wasm_bindgen::from_value(ast_json)?;
+        let mut out = String::new();
+        for node in &ast {
+            crate::blocks::render_markdown_node(node, &mut out);
         }
         Ok(out)
     }

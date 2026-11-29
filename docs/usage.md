@@ -45,10 +45,9 @@ SiteAsset { schema, meta, ast }
      └──── compile_pdf()  ─────────────────► PDF bytes (Vec<u8>)
                │
          native: typst-as-lib + system fonts
-         wasm:   WasmWorld + embedded Liberation fonts
 ```
 
-**Key design rule:** HTML and Typst rendering use identical Tera context — only
+**Key design rule:** HTML and Typst rendering use identical MiniJinja context — only
 the template file differs. `compile_pdf` accepts any valid Typst source string,
 so it can also compile hand-written `.typ` files.
 
@@ -213,24 +212,7 @@ Typst source string
     PDF bytes
 ```
 
-### Wasm compilation (`--features wasm`, ~30 MB bundle)
 
-Uses `WasmWorld` — a minimal `typst::World` implementation with 12 Liberation
-font variants embedded at compile time. No filesystem access required.
-
-```
-Typst source string
-       │
-  WasmWorld (embedded fonts)
-  + typst::compile()
-  + typst-pdf
-       │
-    PDF bytes
-```
-
-**Embedded fonts:** Liberation Sans (Regular/Bold/Italic/BoldItalic),
-Liberation Serif (Regular/Bold/Italic/BoldItalic),
-Liberation Mono (Regular/Bold/Italic/BoldItalic).
 
 ---
 
@@ -376,50 +358,26 @@ wasm-pack build --target web --release --features wasm
 import init, { MarkplusRenderWasm } from "./pkg/markplus_render.js";
 await init();
 
-// 1. Load templates (fetch or embed as strings)
-const htmlTpl = await fetch("/templates/default/article.html.jinja").then(r => r.text());
-const typTpl  = await fetch("/templates/default/article.typ.jinja").then(r => r.text());
+// 1. Create renderer
+const renderer = new MarkplusRenderWasm();
 
-// 2. Create renderer with template map
-const renderer = new MarkplusRenderWasm({
-    "default/article.html.jinja": htmlTpl,
-    "default/article.typ.jinja":  typTpl,
-});
-
-// 3. Render HTML preview (fast, no PDF)
+// 2. Render previews (fast, pure strings, no template)
 const asset = JSON.parse(markplusCore.parse_document_to_json(rawMarkdown));
-const html = renderer.render_html(asset, "default/article.html.jinja");
-document.getElementById("preview").innerHTML = html;
-
-// 4. Render + compile PDF (requires wasm feature, ~30 MB bundle)
-const pdfBytes = renderer.compile_pdf_from_asset(asset, "default/article.typ.jinja");
-const blob = new Blob([pdfBytes], { type: "application/pdf" });
-window.open(URL.createObjectURL(blob));
+const htmlBody = renderer.render_html(asset);
+const typstBody = renderer.render_typst(asset);
+const mdBody = renderer.render_markdown(asset);
 ```
 
 ### Wasm API surface
 
 | Method | Description |
 |---|---|
-| `new(templates: Record<string, string>)` | Construct renderer from template map |
-| `render_html(asset, templateName)` | Render HTML string |
-| `render_typst(asset, templateName)` | Render Typst source string |
-| `compile_pdf(typstSrc)` | Compile Typst source → PDF bytes |
-| `compile_pdf_from_asset(asset, templateName)` | Render Typst + compile PDF in one call |
-| `render_html_simple(asset)` | Lightweight HTML without Tera (no template needed) |
+| `new()` | Construct renderer |
+| `render_html(asset)` | Render HTML string for the AST |
+| `render_typst(asset)` | Render Typst source string for the AST |
+| `render_markdown(asset)` | Render Markdown source string for the AST |
 
-### `render_html_simple` — templateless preview
-
-When no template is loaded (e.g. for instant previews), `render_html_simple`
-converts the AST to HTML using pure Rust code — no Tera engine required.
-
-```js
-const html = renderer.render_html_simple(asset);
-```
-
-Supported node types: headings, paragraphs (with inline formatting), fenced
-code blocks, math (data-attr), blockquotes, ordered/unordered lists, tables,
-`<hr>`, links, images, hard/soft breaks.
+*Note: Wasm does not embed templates or fonts. It provides the rendered strings which your frontend app can inject into its own templates.*
 
 ---
 
@@ -428,7 +386,7 @@ code blocks, math (data-attr), blockquotes, ordered/unordered lists, tables,
 | Feature | Default | Notes |
 |---|---|---|
 | _(none)_ | ✓ | Native: HTML + Typst + PDF. No wasm exports. |
-| `wasm` | off | Adds `wasm-bindgen` exports + in-browser PDF. Requires `--target wasm32-unknown-unknown`. |
+| `wasm` | off | Adds `wasm-bindgen` exports for AST rendering. Requires `--target wasm32-unknown-unknown`. |
 
 ### Cargo.toml examples
 
@@ -445,10 +403,7 @@ markplus_render = { path = "../markplus-render", features = ["wasm"] }
 ```bash
 # HTML-only wasm (small bundle, no PDF)
 wasm-pack build --target web --release
-# Note: without --features wasm, wasm-bindgen exports are not emitted.
-# Use --features wasm for the JS-callable API.
-
-# Full wasm with PDF (~30 MB)
+# Wasm build
 wasm-pack build --target web --release --features wasm
 ```
 
@@ -463,7 +418,7 @@ use markplus_render::RenderError;
 
 match engine.render_html(&asset, "default/article.html.jinja") {
     Ok(html) => { /* use html */ }
-    Err(RenderError::TeraRender(msg))     => eprintln!("template error: {msg}"),
+    Err(RenderError::TemplateRender(msg)) => eprintln!("template error: {msg}"),
     Err(RenderError::TypstCompile(msg))   => eprintln!("typst compile error: {msg}"),
     Err(RenderError::Io(msg))             => eprintln!("io error: {msg}"),
     Err(RenderError::InvalidContext(msg)) => eprintln!("context error: {msg}"),
@@ -472,7 +427,7 @@ match engine.render_html(&asset, "default/article.html.jinja") {
 
 | Variant | Cause |
 |---|---|
-| `TeraRender` | Template not found, invalid template syntax, missing required variable |
+| `TemplateRender` | Template not found, invalid template syntax, missing required variable |
 | `TypstCompile` | Typst source has syntax errors or produces no pages |
 | `Io` | File write failed (native only, from `render_to_file`) |
 | `InvalidContext` | JSON serialization of the AST context failed (should not occur with valid `SiteAsset`) |
@@ -506,12 +461,10 @@ markplus_core (wasm) → parse_document_to_json()
        │
    SiteAsset (JSON)
        │
-markplus_render (wasm) → render_html_simple()  [instant, no template]
-       │                  or render_html()      [with template]
+markplus_render (wasm) → render_html()
+       │                 render_typst()
        ▼
-  Preview pane (innerHTML)
-       │
-   [on export] compile_pdf_from_asset() → PDF download
+   Preview pane / API
 ```
 
 ### CLI integration

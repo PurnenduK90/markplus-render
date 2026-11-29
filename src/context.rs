@@ -23,7 +23,6 @@
 //! Each `body` node preserves the original AST `"t"` field plus any
 //! renderer-friendly additions (e.g. `"html"` for inline HTML snippets).
 
-use markplus_core::json::SiteAsset;
 use serde_json::{Value, json};
 
 /// Convert a [`SiteAsset`] into a Tera-ready context value.
@@ -36,7 +35,6 @@ use serde_json::{Value, json};
 // ---------------------------------------------------------------------------
 // TOC extraction
 // ---------------------------------------------------------------------------
-
 pub fn build_toc(ast: &[Value]) -> Vec<Value> {
     let mut toc = Vec::new();
     collect_headings(ast, &mut toc);
@@ -69,22 +67,7 @@ fn collect_headings(nodes: &[Value], out: &mut Vec<Value>) {
 // Slug derivation
 // ---------------------------------------------------------------------------
 
-fn derive_slug(asset: &SiteAsset) -> String {
-    // Prefer meta.title
-    if let Some(title) = asset.meta.as_ref().and_then(|m| m.get("title")).and_then(Value::as_str) {
-        return slugify_text(title);
-    }
-    // Fall back to first heading text
-    for node in &asset.ast {
-        if node["t"] == "heading" {
-            let text = collect_text(node.get("children").and_then(Value::as_array).map_or(&[], |v| v));
-            if !text.is_empty() {
-                return slugify_text(&text);
-            }
-        }
-    }
-    "document".into()
-}
+// derive_slug was removed since it was unused
 
 // ---------------------------------------------------------------------------
 // Helpers
