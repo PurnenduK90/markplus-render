@@ -1,10 +1,10 @@
 //    Copyright [2026] [Purnendu Kumar]
 //    Apache-2.0 License
 
-//! Integration tests for HTML rendering.
+//! Integration tests for AST `v2.0` HTML rendering (independent of `markplus_core`).
 
-use markplus_core::parse_document;
-use markplus_render::RenderEngine;
+use markplus_render::{RenderEngine, SiteAsset};
+use serde_json::{Value, json};
 use std::collections::HashMap;
 
 const TEMPLATE: &str = include_str!("../templates/default/article.html.jinja");
@@ -18,168 +18,461 @@ fn engine() -> RenderEngine {
         .expect("engine build failed")
 }
 
-fn render(md: &str) -> String {
-    let asset = parse_document(md).expect("parse failed");
+fn render_ast(ast: Vec<Value>) -> String {
+    let asset = SiteAsset::new(None, ast);
+    engine()
+        .render_html(&asset, "default/article.html.jinja")
+        .expect("render failed")
+}
+
+fn render_asset(meta: Option<Value>, ast: Vec<Value>) -> String {
+    let asset = SiteAsset::new(meta, ast);
     engine()
         .render_html(&asset, "default/article.html.jinja")
         .expect("render failed")
 }
 
 // ---------------------------------------------------------------------------
-// Heading tests
+// Heading tests (including AST v2.0 id / classes / attrs)
 // ---------------------------------------------------------------------------
 
 #[test]
-fn html_h1_heading() {
-    let out = render("# My Title\n");
-    assert!(out.contains("<h1"), "expected h1 tag: {}", out);
-    assert!(out.contains("My Title"), "expected heading text: {}", out);
+fn html_h1_heading_and_fallback_slug() {
+    let out = render_ast(vec![json!({
+        "t": "heading",
+        "level": 1,
+        "children": [{ "t": "text", "text": "My Title" }]
+    })]);
+    assert!(out.contains("<h1 id=\"my-title\">My Title</h1>"), "{out}");
 }
 
 #[test]
-fn html_h2_heading() {
-    let out = render("## Sub-section\n");
-    assert!(out.contains("<h2"), "{}", out);
-    assert!(out.contains("Sub-section"), "{}", out);
-}
-
-// ---------------------------------------------------------------------------
-// Paragraph tests
-// ---------------------------------------------------------------------------
-
-#[test]
-fn html_paragraph() {
-    let out = render("Hello world.\n");
-    assert!(out.contains("<p>"), "{}", out);
-    assert!(out.contains("Hello world"), "{}", out);
-}
-
-#[test]
-fn html_strong_and_em() {
-    let out = render("**bold** and _italic_\n");
-    assert!(out.contains("<strong>"), "{}", out);
-    assert!(out.contains("<em>"), "{}", out);
-}
-
-// ---------------------------------------------------------------------------
-// Fenced code block
-// ---------------------------------------------------------------------------
-
-#[test]
-fn html_fenced_block() {
-    let out = render("```rust\nfn main() {}\n```\n");
-    assert!(out.contains("language-rust"), "{}", out);
-    assert!(out.contains("fn main()"), "{}", out);
-}
-
-#[test]
-fn html_fenced_block_escapes_html_chars() {
-    let out = render("```html\n<div>hello</div>\n```\n");
-    assert!(out.contains("&lt;div&gt;"), "{}", out);
-}
-
-// ---------------------------------------------------------------------------
-// Table
-// ---------------------------------------------------------------------------
-
-#[test]
-fn html_table_has_headers() {
-    let out = render("| A | B |\n| - | - |\n| 1 | 2 |\n");
-    assert!(out.contains("<table>"), "{}", out);
-    assert!(out.contains("<th>"), "{}", out);
-    assert!(out.contains("<td>"), "{}", out);
-}
-
-// ---------------------------------------------------------------------------
-// Math
-// ---------------------------------------------------------------------------
-
-#[test]
-fn html_math_block() {
-    let out = render("$$\nE = mc^2\n$$\n");
-    assert!(out.contains("math-block"), "{}", out);
-    assert!(out.contains("mc^2"), "{}", out);
-}
-
-#[test]
-fn html_math_inline() {
-    let out = render("Inline $x^2$.\n");
-    assert!(out.contains("math-inline"), "{}", out);
-}
-
-// ---------------------------------------------------------------------------
-// Blockquote
-// ---------------------------------------------------------------------------
-
-#[test]
-fn html_blockquote() {
-    let out = render("> A quote.\n");
-    assert!(out.contains("<blockquote"), "{}", out);
-    assert!(out.contains("A quote"), "{}", out);
-}
-
-#[test]
-fn html_gfm_note_alert() {
-    let out = render("> [!NOTE]\n> This is a note.\n");
+fn html_heading_explicit_id_classes_attrs() {
+    let out = render_ast(vec![json!({
+        "t": "heading",
+        "level": 2,
+        "id": "custom-id",
+        "classes": ["lead", "featured"],
+        "attrs": { "data-section": "intro", "hidden": true, "ignored": false, "custom-key": "drop" },
+        "children": [{ "t": "text", "text": "Sub-section" }]
+    })]);
     assert!(
-        out.contains("class=\"note\"") || out.contains("<blockquote"),
-        "{}",
-        out
+        out.contains("<h2 id=\"custom-id\" class=\"lead featured\" data-section=\"intro\" hidden>Sub-section</h2>"),
+        "{out}"
+    );
+    assert!(!out.contains("custom-key"), "{out}");
+}
+
+// ---------------------------------------------------------------------------
+// Paragraph & Inline AST v2.0 nodes
+// ---------------------------------------------------------------------------
+
+#[test]
+fn html_paragraph_inline_formatting_and_code_span() {
+    let out = render_ast(vec![json!({
+        "t": "paragraph",
+        "children": [
+            { "t": "strong", "children": [{ "t": "text", "text": "bold" }] },
+            { "t": "text", "text": " " },
+            { "t": "em", "children": [{ "t": "text", "text": "italic" }] },
+            { "t": "text", "text": " " },
+            { "t": "del", "children": [{ "t": "text", "text": "old" }] },
+            { "t": "text", "text": " x" },
+            { "t": "sup", "children": [{ "t": "text", "text": "2" }] },
+            { "t": "text", "text": " H" },
+            { "t": "sub", "children": [{ "t": "text", "text": "2" }] },
+            { "t": "text", "text": "O " },
+            { "t": "code_span", "text": "let x = 1;" },
+            { "t": "hard_break" },
+            { "t": "raw_html", "html": "<span class=\"raw\">ok</span>" }
+        ]
+    })]);
+    assert!(out.contains("<strong>bold</strong>"), "{out}");
+    assert!(out.contains("<em>italic</em>"), "{out}");
+    assert!(out.contains("<del>old</del>"), "{out}");
+    assert!(out.contains("<sup>2</sup>"), "{out}");
+    assert!(out.contains("<sub>2</sub>"), "{out}");
+    assert!(out.contains("<code>let x = 1;</code>"), "{out}");
+    assert!(out.contains("<br>\n<span class=\"raw\">ok</span>"), "{out}");
+}
+
+#[test]
+fn html_link_and_image_children_title_and_attrs() {
+    let out = render_ast(vec![json!({
+        "t": "paragraph",
+        "children": [
+            {
+                "t": "link",
+                "href": "https://example.com?q=a\"b",
+                "title": "Docs",
+                "id": "ext",
+                "classes": ["btn"],
+                "attrs": { "target": "_blank", "rel": "noopener" },
+                "children": [{ "t": "text", "text": "Example" }]
+            },
+            { "t": "text", "text": " " },
+            {
+                "t": "image",
+                "src": "pic.png",
+                "title": "Diagram",
+                "id": "fig1",
+                "classes": ["hero"],
+                "attrs": { "width": 480, "loading": "lazy" },
+                "children": [
+                    { "t": "text", "text": "System " },
+                    { "t": "strong", "children": [{ "t": "text", "text": "Overview" }] }
+                ]
+            }
+        ]
+    })]);
+    assert!(
+        out.contains("<a href=\"https://example.com?q=a%22b\" title=\"Docs\" id=\"ext\" class=\"btn\" rel=\"noopener\" target=\"_blank\">Example</a>"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<img src=\"pic.png\" alt=\"System Overview\" title=\"Diagram\" id=\"fig1\" class=\"hero\" loading=\"lazy\" width=\"480\">"),
+        "{out}"
+    );
+}
+
+#[test]
+fn html_widget_children_and_semantic_hooks() {
+    let out = render_ast(vec![json!({
+        "t": "paragraph",
+        "children": [
+            {
+                "t": "widget",
+                "name": "tooltip",
+                "id": "tip-1",
+                "classes": ["term"],
+                "attrs": { "text": "Hover help", "delay": 200 },
+                "children": [{ "t": "strong", "children": [{ "t": "text", "text": "LO" }] }]
+            }
+        ]
+    })]);
+    assert!(
+        out.contains("<span id=\"tip-1\" class=\"mp-widget mp-widget-tooltip term\" data-delay=\"200\" data-text=\"Hover help\"><strong>LO</strong></span>"),
+        "{out}"
     );
 }
 
 // ---------------------------------------------------------------------------
-// List
+// Fenced & Directive blocks (semantic DOM hooks)
 // ---------------------------------------------------------------------------
 
 #[test]
-fn html_unordered_list() {
-    let out = render("- alpha\n- beta\n- gamma\n");
-    assert!(out.contains("<ul>"), "{}", out);
-    assert!(out.contains("<li>"), "{}", out);
+fn html_fenced_block_with_attrs_and_escaping() {
+    let out = render_ast(vec![
+        json!({
+            "t": "fenced",
+            "name": "rust",
+            "id": "ex-1",
+            "classes": ["linenos"],
+            "attrs": { "highlight": ["1", "3"] },
+            "raw": "fn main() {}"
+        }),
+        json!({
+            "t": "fenced",
+            "name": "html",
+            "raw": "<div>hello</div>"
+        }),
+        json!({
+            "t": "fenced",
+            "name": "c++",
+            "raw": ""
+        }),
+        json!({
+            "t": "fenced",
+            "name": "föö",
+            "raw": "x"
+        }),
+    ]);
+    assert!(
+        out.contains("<pre id=\"ex-1\" class=\"linenos\" data-highlight=\"1 3\"><code class=\"language-rust\">fn main() {}\n</code></pre>"),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "<pre><code class=\"language-html\">&lt;div&gt;hello&lt;/div&gt;\n</code></pre>"
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains("<pre><code class=\"language-c++\"></code></pre>"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<pre><code class=\"language-föö\">x\n</code></pre>"),
+        "{out}"
+    );
 }
 
 #[test]
-fn html_ordered_list() {
-    let out = render("1. first\n2. second\n");
-    assert!(out.contains("<ol"), "{}", out);
+fn html_directive_semantic_hooks_and_children() {
+    let out = render_ast(vec![json!({
+        "t": "directive",
+        "name": "callout",
+        "id": "note-1",
+        "classes": ["warn"],
+        "attrs": { "kind": "warning", "title": "Be Careful" },
+        "children": [
+            { "t": "paragraph", "children": [{ "t": "text", "text": "Stay safe." }] }
+        ]
+    })]);
+    assert!(
+        out.contains("<div id=\"note-1\" class=\"mp-directive mp-directive-callout warn\" data-kind=\"warning\" data-title=\"Be Careful\">"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<div class=\"mp-directive-header\">Be Careful</div>"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<div class=\"mp-directive-body\">\n<p>Stay safe.</p>\n</div>"),
+        "{out}"
+    );
 }
 
 // ---------------------------------------------------------------------------
-// Meta / frontmatter
+// Table (including align), Math, Blockquote, List, DefinitionList, HtmlBlock, Footnotes
 // ---------------------------------------------------------------------------
 
 #[test]
-fn html_meta_title_in_head() {
-    let md = "---\ntitle: Test Doc\n---\n# Hello\n";
-    let out = render(md);
-    assert!(out.contains("Test Doc"), "{}", out);
+fn html_table_has_headers_and_column_align() {
+    let out = render_ast(vec![json!({
+        "t": "table",
+        "align": ["left", "center", "right", "none"],
+        "headers": [
+            { "t": "_cell", "children": [{ "t": "text", "text": "A" }] },
+            { "t": "_cell", "children": [{ "t": "text", "text": "B" }] },
+            { "t": "_cell", "children": [{ "t": "text", "text": "C" }] },
+            { "t": "_cell", "children": [{ "t": "text", "text": "D" }] }
+        ],
+        "rows": [[
+            { "t": "_cell", "children": [{ "t": "text", "text": "1" }] },
+            { "t": "_cell", "children": [{ "t": "text", "text": "2" }] },
+            { "t": "_cell", "children": [{ "t": "text", "text": "3" }] },
+            { "t": "_cell", "children": [{ "t": "text", "text": "4" }] }
+        ]]
+    })]);
+    assert!(
+        out.contains("<th style=\"text-align: left\">A</th>"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<th style=\"text-align: center\">B</th>"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<td style=\"text-align: right\">3</td>"),
+        "{out}"
+    );
+    assert!(out.contains("<td>4</td>"), "{out}");
 }
 
 #[test]
-fn html_meta_tags_rendered() {
-    let md = "---\ntitle: T\ntags:\n  - rust\n  - wasm\n---\n# T\n";
-    let out = render(md);
-    assert!(out.contains("rust"), "{}", out);
-    assert!(out.contains("wasm"), "{}", out);
+fn html_math_and_blockquote_and_hr() {
+    let out = render_ast(vec![
+        json!({ "t": "math_block", "src": "E = mc^2" }),
+        json!({ "t": "paragraph", "children": [{ "t": "math_inline", "src": "x^2" }] }),
+        json!({ "t": "blockquote", "kind": "note", "children": [
+            { "t": "paragraph", "children": [{ "t": "text", "text": "Alert body." }] }
+        ] }),
+        json!({ "t": "hr" }),
+    ]);
+    assert!(out.contains("math-block"), "{out}");
+    assert!(out.contains("mc^2"), "{out}");
+    assert!(out.contains("math-inline"), "{out}");
+    assert!(out.contains("<blockquote class=\"note\">"), "{out}");
+    assert!(out.contains("<hr>"), "{out}");
+}
+
+#[test]
+fn html_lists_tasks_definition_list_html_block_and_footnotes() {
+    let out = render_ast(vec![
+        json!({
+            "t": "list",
+            "ordered": false,
+            "items": [
+                { "t": "list_item", "children": [
+                    { "t": "task_marker", "checked": true },
+                    { "t": "text", "text": "Done task" }
+                ] },
+                { "t": "list_item", "children": [
+                    { "t": "task_marker", "checked": false },
+                    { "t": "text", "text": "Open task" }
+                ] }
+            ]
+        }),
+        json!({
+            "t": "list",
+            "ordered": true,
+            "start": 5,
+            "items": [
+                { "t": "list_item", "children": [{ "t": "text", "text": "Fifth" }] }
+            ]
+        }),
+        json!({
+            "t": "definition_list",
+            "items": [
+                { "t": "_def_title", "children": [{ "t": "text", "text": "AST" }] },
+                { "t": "_def_body", "children": [{ "t": "text", "text": "Abstract Syntax Tree" }] }
+            ]
+        }),
+        json!({ "t": "html_block", "html": "<section><p>Custom</p></section>" }),
+        json!({ "t": "paragraph", "children": [
+            { "t": "text", "text": "Ref" },
+            { "t": "footnote_ref", "label": "n1" }
+        ] }),
+        json!({ "t": "footnote_def", "label": "n1", "children": [
+            { "t": "paragraph", "children": [{ "t": "text", "text": "Note text" }] }
+        ] }),
+    ]);
+    assert!(out.contains("checked> Done task"), "{out}");
+    assert!(out.contains("disabled> Open task"), "{out}");
+    assert!(out.contains("<ol start=\"5\">"), "{out}");
+    assert!(
+        out.contains("<dl>\n<dt>AST</dt>\n<dd>Abstract Syntax Tree</dd>\n</dl>"),
+        "{out}"
+    );
+    assert!(out.contains("<section><p>Custom</p></section>"), "{out}");
+    assert!(out.contains("href=\"#fn-n1\""), "{out}");
+    assert!(out.contains("id=\"fn-n1\""), "{out}");
 }
 
 // ---------------------------------------------------------------------------
-// TOC
+// Meta / TOC / R5 Security / R7 Deduplication tests
 // ---------------------------------------------------------------------------
 
 #[test]
-fn html_toc_appears_for_multiple_headings() {
-    let out = render("# A\n\n## B\n\n## C\n");
-    assert!(out.contains("class=\"toc\""), "{}", out);
+fn html_meta_and_toc_with_explicit_id() {
+    let out = render_asset(
+        Some(json!({
+            "title": "Test <Doc>",
+            "date": "2026-11-29",
+            "tags": ["rust", "wasm"]
+        })),
+        vec![
+            json!({ "t": "heading", "level": 1, "id": "sec-a", "children": [{ "t": "text", "text": "A" }] }),
+            json!({ "t": "heading", "level": 2, "children": [{ "t": "text", "text": "B" }] }),
+        ],
+    );
+    assert!(out.contains("Test &lt;Doc&gt;"), "{out}");
+    assert!(out.contains("November 29, 2026"), "{out}");
+    assert!(out.contains("rust"), "{out}");
+    assert!(out.contains("wasm"), "{out}");
+    assert!(out.contains("class=\"toc\""), "{out}");
+    assert!(out.contains("href=\"#sec-a\""), "{out}");
 }
 
-// ---------------------------------------------------------------------------
-// Horizontal rule
-// ---------------------------------------------------------------------------
+#[test]
+fn html_safety_blocks_dangerous_urls_and_strips_unsafe_attributes() {
+    let out = render_ast(vec![
+        json!({
+            "t": "heading",
+            "level": 2,
+            "attrs": { "onclick": "alert(1)", "style": "color:red", "aria-label": "Sec", "data-k": "ok" },
+            "children": [{ "t": "text", "text": "Head" }]
+        }),
+        json!({
+            "t": "paragraph",
+            "children": [
+                {
+                    "t": "link",
+                    "href": "javascript:alert(1)",
+                    "attrs": { "onmouseover": "evil()", "hreflang": "en" },
+                    "children": [{ "t": "text", "text": "BadJS" }]
+                },
+                { "t": "text", "text": " " },
+                {
+                    "t": "link",
+                    "href": "vbscript:msgbox(1)",
+                    "children": [{ "t": "text", "text": "BadVBS" }]
+                },
+                { "t": "text", "text": " " },
+                {
+                    "t": "image",
+                    "src": "data:text/html,<script>alert(1)</script>",
+                    "attrs": { "onerror": "alert(2)", "srcdoc": "<p>x</p>", "width": 100 },
+                    "children": [{ "t": "text", "text": "BadData" }]
+                },
+                { "t": "text", "text": " " },
+                {
+                    "t": "image",
+                    "src": "data:image/png;base64,iVBOR",
+                    "children": [{ "t": "text", "text": "GoodData" }]
+                }
+            ]
+        }),
+    ]);
+    assert!(
+        out.contains("<h2 id=\"head\" aria-label=\"Sec\" data-k=\"ok\">Head</h2>"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<a href=\"\" hreflang=\"en\">BadJS</a>"),
+        "{out}"
+    );
+    assert!(out.contains("<a href=\"\">BadVBS</a>"), "{out}");
+    assert!(
+        out.contains("<img src=\"\" alt=\"BadData\" width=\"100\">"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<img src=\"data:image/png;base64,iVBOR\" alt=\"GoodData\">"),
+        "{out}"
+    );
+    assert!(!out.contains("javascript:"), "{out}");
+    assert!(!out.contains("vbscript:"), "{out}");
+    assert!(!out.contains("data:text/html"), "{out}");
+    assert!(!out.contains("onclick"), "{out}");
+    assert!(!out.contains("onmouseover"), "{out}");
+    assert!(!out.contains("onerror"), "{out}");
+    assert!(!out.contains("srcdoc"), "{out}");
+    assert!(!out.contains("color:red"), "{out}");
+}
 
 #[test]
-fn html_hr() {
-    let out = render("Hello\n\n---\n\ntext\n\n---\n");
-    assert!(out.contains("<hr>"), "{}", out);
+fn html_deduplicates_heading_and_colliding_footnote_ids() {
+    let out = render_ast(vec![
+        json!({ "t": "heading", "level": 1, "children": [{ "t": "text", "text": "Foo" }] }),
+        json!({ "t": "heading", "level": 1, "children": [{ "t": "text", "text": "Foo" }] }),
+        json!({ "t": "heading", "level": 1, "id": "foo-1", "children": [{ "t": "text", "text": "Explicit" }] }),
+        json!({ "t": "heading", "level": 1, "children": [{ "t": "text", "text": "Foo" }] }),
+        json!({
+            "t": "paragraph",
+            "children": [
+                { "t": "text", "text": "One" },
+                { "t": "footnote_ref", "label": "a b" },
+                { "t": "text", "text": "Two" },
+                { "t": "footnote_ref", "label": "a-b" },
+                { "t": "text", "text": "Three" },
+                { "t": "footnote_ref", "label": "a b" }
+            ]
+        }),
+        json!({
+            "t": "footnote_def",
+            "label": "a b",
+            "children": [{ "t": "paragraph", "children": [{ "t": "text", "text": "First def." }] }]
+        }),
+        json!({
+            "t": "footnote_def",
+            "label": "a-b",
+            "children": [{ "t": "paragraph", "children": [{ "t": "text", "text": "Second def." }] }]
+        }),
+    ]);
+    assert!(out.contains("<h1 id=\"foo\">Foo</h1>"), "{out}");
+    assert!(out.contains("<h1 id=\"foo-1\">Foo</h1>"), "{out}");
+    assert!(out.contains("<h1 id=\"foo-1-1\">Explicit</h1>"), "{out}");
+    assert!(out.contains("<h1 id=\"foo-2\">Foo</h1>"), "{out}");
+    assert!(out.contains("href=\"#foo\""), "{out}");
+    assert!(out.contains("href=\"#foo-1\""), "{out}");
+    assert!(out.contains("href=\"#foo-1-1\""), "{out}");
+    assert!(out.contains("href=\"#foo-2\""), "{out}");
+
+    assert!(out.contains("id=\"fnref-a-b\""), "{out}");
+    assert!(out.contains("id=\"fnref-a-b-1\""), "{out}");
+    assert!(out.contains("id=\"fnref-a-b-2\""), "{out}");
+    assert!(out.contains("id=\"fn-a-b\""), "{out}");
+    assert!(out.contains("id=\"fn-a-b-1\""), "{out}");
 }

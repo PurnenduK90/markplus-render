@@ -5,9 +5,16 @@
 //    You may obtain a copy of the License at
 //
 //        http://www.apache.org/licenses/LICENSE-2.0
+//
+//    Unless required by applicable law or agreed to in writing, software
+//    distributed under the License is distributed on an "AS IS" BASIS,
+//    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//    See the License for the specific language governing permissions and
+//    limitations under the License.
 
-use markplus_core::json::SiteAsset;
 use serde_json::Value;
+
+use crate::asset::SiteAsset;
 
 /// Trait for modifying a `SiteAsset` after it has been parsed from Markdown
 /// but before it is rendered to HTML or Typst.
@@ -59,12 +66,12 @@ fn rewrite_image_paths(node: &mut Value, prefix: &str) {
         // If this is an image node, update its src
         if map.get("t").and_then(|v| v.as_str()) == Some("image")
             && let Some(Value::String(src)) = map.get_mut("src")
-                && !src.starts_with("http://")
-                    && !src.starts_with("https://")
-                    && !src.starts_with("data:")
-                {
-                    *src = format!("{}{}", prefix, src);
-                }
+            && !src.starts_with("http://")
+            && !src.starts_with("https://")
+            && !src.starts_with("data:")
+        {
+            *src = format!("{}{}", prefix, src);
+        }
 
         // Recursively process children
         if let Some(Value::Array(children)) = map.get_mut("children") {
@@ -73,7 +80,7 @@ fn rewrite_image_paths(node: &mut Value, prefix: &str) {
             }
         }
 
-        // Check items (for lists)
+        // Check items (for lists & definition lists)
         if let Some(Value::Array(items)) = map.get_mut("items") {
             for item in items {
                 rewrite_image_paths(item, prefix);

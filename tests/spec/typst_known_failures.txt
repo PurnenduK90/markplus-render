@@ -1,0 +1,3 @@
+# Known spec-conformance failures. Format: <suite>:<number> <reason> -- <note>
+# Reasons: bug | markplus-deviation | not-implemented | renderer | untriaged
+# Regenerate with MARKPLUS_SPEC_BLESS=1 (keeps reasons/notes of entries that still fail).
