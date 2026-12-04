@@ -100,6 +100,14 @@ and assets/fonts are the parent's followed by the child's.
 The default theme exposes its variables as CSS custom properties (`--mp-<name>`)
 and as the Typst dictionary `mp-theme`, which its CSS and preamble read.
 
+A document can set any variable through its `theme:` table, so treat them as
+untrusted. Write them into `<style>` as
+`--mp-{{ key | css_ident }}: {{ theme[key] | css_value }};`. `css_ident` keeps
+only `a-z0-9-`; `css_value` turns any value that could leave its declaration
+(`< > { } ; \ @`, control characters, `url(`, `expression(`, comments) into
+`initial`, so `var(--mp-x, fallback)` uses its fallback. In Typst, use
+`safe_typst_str` inside a string literal.
+
 ### Template-name API (backward compatible)
 
 `render_html(asset, name)`, `render_typst_string(asset, name)` and

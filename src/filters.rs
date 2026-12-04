@@ -285,6 +285,59 @@ fn filter_safe_html(_state: &State, value: String) -> Result<minijinja::value::V
     Ok(minijinja::value::Value::from_safe_string(escaped))
 }
 
+// ---------------------------------------------------------------------------
+// Filter: css_ident / css_value (theme variables inside `<style>`)
+// ---------------------------------------------------------------------------
+
+/// A CSS custom-property name fragment: lower-case ASCII letters, digits
+/// and `-` (`_` becomes `-`); every other character is dropped.
+pub fn css_ident(s: &str) -> String {
+    s.chars()
+        .filter_map(|c| match c {
+            'a'..='z' | '0'..='9' | '-' => Some(c),
+            'A'..='Z' => Some(c.to_ascii_lowercase()),
+            '_' => Some('-'),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A theme variable as a CSS declaration value inside `<style>`. Values
+/// that could end the declaration or the element, or load a resource
+/// (`< > { } ; \`, control characters, `url(`, `expression(`, `@`, `/*`),
+/// become `initial`, which makes `var(--x, fallback)` use its fallback.
+pub fn css_value(s: &str) -> String {
+    let lower = s.to_ascii_lowercase();
+    let bad_char = s
+        .chars()
+        .any(|c| matches!(c, '<' | '>' | '{' | '}' | ';' | '\\' | '@') || c.is_control());
+    let bad_word = ["url(", "expression(", "/*", "*/", "image-set(", "src("]
+        .iter()
+        .any(|w| lower.contains(w));
+    if s.trim().is_empty() || bad_char || bad_word {
+        "initial".to_string()
+    } else {
+        s.trim().to_string()
+    }
+}
+
+fn filter_css_ident(_state: &State, value: String) -> Result<String, JinjaError> {
+    Ok(css_ident(&value))
+}
+
+fn filter_css_value(
+    _state: &State,
+    value: minijinja::value::Value,
+) -> Result<minijinja::value::Value, JinjaError> {
+    let text = match value.as_str() {
+        Some(s) => s.to_string(),
+        None => value.to_string(),
+    };
+    // Safe for the `<style>` raw-text element: HTML escaping would break
+    // quoted font names, and `css_value` already refuses `<`.
+    Ok(minijinja::value::Value::from_safe_string(css_value(&text)))
+}
+
 fn filter_safe_typst(_state: &State, value: String) -> Result<String, JinjaError> {
     Ok(escape_typst(&value))
 }
@@ -303,12 +356,51 @@ pub fn register_filters(env: &mut Environment) {
     env.add_filter("safe_html", filter_safe_html);
     env.add_filter("safe_typst", filter_safe_typst);
     env.add_filter("safe_typst_str", filter_safe_typst_str);
+    env.add_filter("css_ident", filter_css_ident);
+    env.add_filter("css_value", filter_css_value);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use minijinja::context;
+
+    #[test]
+    fn css_filters_keep_theme_values_inside_their_declaration() {
+        assert_eq!(css_ident("Body_Font"), "body-font");
+        assert_eq!(css_ident("x: 1; } body { --y"), "x1body--y");
+        assert_eq!(
+            css_value("\"Liberation Serif\", Georgia, serif"),
+            "\"Liberation Serif\", Georgia, serif"
+        );
+        assert_eq!(css_value("#1565c0"), "#1565c0");
+        assert_eq!(css_value("rgb(0, 10, 20)"), "rgb(0, 10, 20)");
+        assert_eq!(css_value(" 42rem "), "42rem");
+        for bad in [
+            "red; } body { color: red } :root {",
+            "red</style><script>x</script>",
+            "url(https://tracker.example/x)",
+            "URL(x)",
+            "expression(alert(1))",
+            "a\\7d b",
+            "x /* c */",
+            "@import x",
+            "a\nb",
+            "",
+        ] {
+            assert_eq!(css_value(bad), "initial", "{bad:?}");
+        }
+
+        let mut env = Environment::new();
+        register_filters(&mut env);
+        let out = env
+            .render_str(
+                "{% for k in t %}--mp-{{ k | css_ident }}: {{ t[k] | css_value }};{% endfor %}",
+                context! { t => serde_json::json!({ "font": "\"A B\"", "size": 12, "x}": "y;}" }) },
+            )
+            .unwrap();
+        assert_eq!(out, "--mp-font: \"A B\";--mp-size: 12;--mp-x: initial;");
+    }
 
     #[test]
     fn typst_escaping_neutralizes_special_tokens() {

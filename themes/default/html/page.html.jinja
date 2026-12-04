@@ -8,7 +8,7 @@
   <style>
     :root {
       {%- for key in theme %}{% if theme[key] is string or theme[key] is number %}
-      --mp-{{ key | replace("_", "-") }}: {{ theme[key] }};
+      --mp-{{ key | css_ident }}: {{ theme[key] | css_value }};
       {%- endif %}{% endfor %}
     }
   </style>

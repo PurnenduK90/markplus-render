@@ -184,6 +184,27 @@ fn variables_merge_theme_then_document_then_engine() {
 }
 
 #[test]
+fn default_theme_css_variables_cannot_escape_their_declaration() {
+    let eng = RenderEngine::builder()
+        .build_with_templates(HashMap::new())
+        .unwrap();
+    let asset = doc(Some(json!({ "theme": {
+        "accent": "red; } body { background: url(https://t.example/x) } :root {",
+        "x;}y": "</style><script>alert(1)</script>",
+        "font": "\"Liberation Serif\", serif",
+    } })));
+    let html = eng.render_html_with_theme(&asset, "default").unwrap();
+    assert!(!html.contains("t.example"), "{html}");
+    assert!(!html.contains("<script>alert(1)"), "{html}");
+    assert!(html.contains("--mp-accent: initial;"), "{html}");
+    assert!(html.contains("--mp-xy: initial;"), "{html}");
+    assert!(
+        html.contains("--mp-font: \"Liberation Serif\", serif;"),
+        "{html}"
+    );
+}
+
+#[test]
 fn page_assets_put_theme_first_then_plugins_deduplicated() {
     let theme = assets(&["theme.css", "shared.css"], &["theme.js"], &["#let t = 1"]);
     let plugins = assets(
