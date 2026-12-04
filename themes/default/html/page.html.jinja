@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="{{ theme.lang | default('en') }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{% if meta and meta.title %}{{ meta.title | safe_html }}{% else %}Document{% endif %}{% endblock %}</title>
+  {%- block head %}
+  <style>
+    :root {
+      {%- for key in theme %}{% if theme[key] is string or theme[key] is number %}
+      --mp-{{ key | replace("_", "-") }}: {{ theme[key] }};
+      {%- endif %}{% endfor %}
+    }
+  </style>
+  {%- for css in assets.css %}
+  <style>
+{{ css | safe }}
+  </style>
+  {%- endfor %}
+  {%- endblock %}
+</head>
+<body>
+
+<article>
+  {% block header %}
+  {% if meta %}
+  <header>
+    {% if meta.title %}<h1>{{ meta.title | safe_html }}</h1>{% endif %}
+    {% if meta.date %}<p class="date"><time>{{ meta.date | date_fmt }}</time></p>{% endif %}
+    {% if meta.tags %}
+    <div class="tags">
+      {% for tag in meta.tags %}<span class="tag">{{ tag | safe_html }}</span>{% endfor %}
+    </div>
+    {% endif %}
+  </header>
+  {% endif %}
+  {% endblock %}
+
+  {% block toc %}
+  {% if toc and toc | length > 1 %}
+  <nav class="toc">
+    <h2>{{ theme.toc_title | default('Contents') }}</h2>
+    <ul>
+      {% for entry in toc %}
+      <li class="level-{{ entry.level }}">
+        <a href="#{{ entry.slug }}">{{ entry.text | safe_html }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
+  {% endblock %}
+
+  {% block content %}
+  {{ body | safe }}
+  {% endblock %}
+
+</article>
+{% for js in assets.js %}
+<script>
+{{ js | safe }}
+</script>
+{% endfor %}
+</body>
+</html>

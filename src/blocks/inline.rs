@@ -16,16 +16,15 @@ use serde_json::Value;
 use std::fmt::Write;
 
 use crate::blocks::attrs::{
-    HtmlAttrTarget, collect_html_classes, format_markdown_attrs, is_safe_typst_label,
-    push_html_attrs, push_html_attrs_for, push_html_class_list, push_html_id, sanitize_class_token,
+    HtmlAttrTarget, collect_html_classes, is_safe_typst_label, push_html_attrs,
+    push_html_attrs_for, push_html_class_list, push_html_id, sanitize_class_token,
 };
 use crate::blocks::footnote::{
     alloc_html_footnote_ref, claim_typst_label, has_typst_label, resolve_typst_footnote_ref,
 };
 use crate::blocks::math::render_typst_math;
-use crate::filters::{
-    escape_html, escape_markdown_text, escape_typst, escape_typst_string, sanitize_and_escape_href,
-};
+use crate::filters::{escape_html, escape_typst, escape_typst_string, sanitize_and_escape_href};
+use crate::plugin::{NodeKind, RenderState};
 
 fn safe_html_text(text: &str) -> String {
     html_escape::encode_text(text).into_owned()
@@ -53,21 +52,7 @@ fn image_alt_text(node: &Value) -> String {
         .to_string()
 }
 
-fn max_backtick_run(s: &str) -> usize {
-    let mut best = 0usize;
-    let mut cur = 0usize;
-    for ch in s.chars() {
-        if ch == '`' {
-            cur += 1;
-            best = best.max(cur);
-        } else {
-            cur = 0;
-        }
-    }
-    best
-}
-
-pub fn render_html_inline(children: &[Value], out: &mut String) {
+pub(crate) fn render_html_inline(children: &[Value], st: &mut RenderState, out: &mut String) {
     for child in children {
         let t = child.get("t").and_then(Value::as_str).unwrap_or("");
         match t {
@@ -78,14 +63,14 @@ pub fn render_html_inline(children: &[Value], out: &mut String) {
             "strong" => {
                 out.push_str("<strong>");
                 if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_html_inline(ch, out);
+                    render_html_inline(ch, st, out);
                 }
                 out.push_str("</strong>");
             }
             "em" => {
                 out.push_str("<em>");
                 if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_html_inline(ch, out);
+                    render_html_inline(ch, st, out);
                 }
                 out.push_str("</em>");
             }
@@ -117,7 +102,7 @@ pub fn render_html_inline(children: &[Value], out: &mut String) {
                 );
                 out.push('>');
                 if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_html_inline(ch, out);
+                    render_html_inline(ch, st, out);
                 }
                 out.push_str("</a>");
             }
@@ -160,21 +145,21 @@ pub fn render_html_inline(children: &[Value], out: &mut String) {
             "del" => {
                 out.push_str("<del>");
                 if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_html_inline(ch, out);
+                    render_html_inline(ch, st, out);
                 }
                 out.push_str("</del>");
             }
             "sup" => {
                 out.push_str("<sup>");
                 if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_html_inline(ch, out);
+                    render_html_inline(ch, st, out);
                 }
                 out.push_str("</sup>");
             }
             "sub" => {
                 out.push_str("<sub>");
                 if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_html_inline(ch, out);
+                    render_html_inline(ch, st, out);
                 }
                 out.push_str("</sub>");
             }
@@ -209,11 +194,7 @@ pub fn render_html_inline(children: &[Value], out: &mut String) {
             }
             "widget" => {
                 let name = child.get("name").and_then(Value::as_str).unwrap_or("");
-                if let Some(plugin) =
-                    crate::plugin::get_plugin(crate::plugin::PluginType::Widget, name)
-                {
-                    plugin.render_html(child, out);
-                } else {
+                if !st.dispatch(NodeKind::Widget, name, child, out) {
                     let widget_cls = format!("mp-widget-{}", sanitize_class_token(name));
                     let classes = collect_html_classes(&["mp-widget", &widget_cls], child);
                     let id = child.get("id").and_then(Value::as_str);
@@ -225,7 +206,7 @@ pub fn render_html_inline(children: &[Value], out: &mut String) {
                     push_html_class_list(out, &classes);
                     push_html_attrs(out, attrs, true, &["id", "class"]);
                     out.push('>');
-                    render_html_inline(&ch, out);
+                    render_html_inline(&ch, st, out);
                     out.push_str("</span>");
                 }
             }
@@ -237,11 +218,11 @@ pub fn render_html_inline(children: &[Value], out: &mut String) {
     }
 }
 
-pub fn render_typst_inline(children: &[Value], out: &mut String) {
+pub(crate) fn render_typst_inline(children: &[Value], st: &mut RenderState, out: &mut String) {
     let mut pieces: Vec<String> = Vec::with_capacity(children.len());
     for child in children {
         let mut piece = String::new();
-        render_typst_inline_single(child, &mut piece);
+        render_typst_inline_single(child, st, &mut piece);
         pieces.push(piece);
     }
 
@@ -263,7 +244,7 @@ pub fn render_typst_inline(children: &[Value], out: &mut String) {
     }
 }
 
-fn render_typst_inline_single(child: &Value, out: &mut String) {
+fn render_typst_inline_single(child: &Value, st: &mut RenderState, out: &mut String) {
     let t = child.get("t").and_then(Value::as_str).unwrap_or("");
     match t {
         "text" => {
@@ -273,14 +254,14 @@ fn render_typst_inline_single(child: &Value, out: &mut String) {
         "strong" => {
             out.push_str("#strong[");
             if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                render_typst_inline(ch, out);
+                render_typst_inline(ch, st, out);
             }
             out.push(']');
         }
         "em" => {
             out.push_str("#emph[");
             if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                render_typst_inline(ch, out);
+                render_typst_inline(ch, st, out);
             }
             out.push(']');
         }
@@ -296,7 +277,7 @@ fn render_typst_inline_single(child: &Value, out: &mut String) {
             let href = child.get("href").and_then(Value::as_str).unwrap_or("");
             let mut label_buf = String::new();
             if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                render_typst_inline(ch, &mut label_buf);
+                render_typst_inline(ch, st, &mut label_buf);
             }
             if href.is_empty() {
                 out.push_str(&label_buf);
@@ -354,27 +335,27 @@ fn render_typst_inline_single(child: &Value, out: &mut String) {
         "del" => {
             out.push_str("#strike[");
             if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                render_typst_inline(ch, out);
+                render_typst_inline(ch, st, out);
             }
             out.push(']');
         }
         "sup" => {
             out.push_str("#super[");
             if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                render_typst_inline(ch, out);
+                render_typst_inline(ch, st, out);
             }
             out.push(']');
         }
         "sub" => {
             out.push_str("#sub[");
             if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                render_typst_inline(ch, out);
+                render_typst_inline(ch, st, out);
             }
             out.push(']');
         }
         "footnote_ref" => {
             let label = child.get("label").and_then(Value::as_str).unwrap_or("");
-            if !resolve_typst_footnote_ref(label, out) {
+            if !resolve_typst_footnote_ref(label, st, out) {
                 write!(out, "\\[^{}\\]", escape_typst(label)).unwrap();
             }
         }
@@ -394,179 +375,16 @@ fn render_typst_inline_single(child: &Value, out: &mut String) {
         }
         "widget" => {
             let name = child.get("name").and_then(Value::as_str).unwrap_or("");
-            if let Some(plugin) = crate::plugin::get_plugin(crate::plugin::PluginType::Widget, name)
-            {
-                plugin.render_typst(child, out);
-            } else {
+            if !st.dispatch(NodeKind::Widget, name, child, out) {
                 let ch = widget_children(child);
                 out.push_str("#box(fill: luma(240), inset: 2pt, radius: 2pt)[");
-                render_typst_inline(&ch, out);
+                render_typst_inline(&ch, st, out);
                 out.push(']');
             }
         }
         _ => {
             let text = child.get("text").and_then(Value::as_str).unwrap_or("");
             out.push_str(&escape_typst(text));
-        }
-    }
-}
-
-fn format_md_link_dest(url: &str) -> String {
-    if url.is_empty()
-        || url.chars().any(|c| {
-            c.is_whitespace() || c.is_ascii_control() || matches!(c, '(' | ')' | '<' | '>')
-        })
-    {
-        let escaped = url
-            .replace('\\', "\\\\")
-            .replace('<', "\\<")
-            .replace('>', "\\>");
-        format!("<{escaped}>")
-    } else {
-        url.to_string()
-    }
-}
-
-pub fn render_markdown_inline(children: &[Value], out: &mut String) {
-    for child in children {
-        let t = child.get("t").and_then(Value::as_str).unwrap_or("");
-        match t {
-            "text" => {
-                let text = child.get("text").and_then(Value::as_str).unwrap_or("");
-                let at_line_start = out.is_empty() || out.ends_with('\n');
-                out.push_str(&escape_markdown_text(text, at_line_start));
-            }
-            "strong" => {
-                out.push_str("**");
-                if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_markdown_inline(ch, out);
-                }
-                out.push_str("**");
-            }
-            "em" => {
-                out.push('*');
-                if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_markdown_inline(ch, out);
-                }
-                out.push('*');
-            }
-            "code_span" | "code" => {
-                let text = child.get("text").and_then(Value::as_str).unwrap_or("");
-                let fence_len = max_backtick_run(text) + 1;
-                let fence = "`".repeat(fence_len);
-                let pad = text.starts_with('`') || text.ends_with('`');
-                if pad {
-                    write!(out, "{fence} {text} {fence}").unwrap();
-                } else {
-                    write!(out, "{fence}{text}{fence}").unwrap();
-                }
-            }
-            "link" => {
-                let href = child.get("href").and_then(Value::as_str).unwrap_or("");
-                let dest = format_md_link_dest(href);
-                let title = child.get("title").and_then(Value::as_str).unwrap_or("");
-                let attr_block = format_markdown_attrs(None, child);
-                out.push('[');
-                if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_markdown_inline(ch, out);
-                }
-                if title.is_empty() {
-                    write!(out, "]({dest})").unwrap();
-                } else {
-                    let escaped_title = title.replace('\\', "\\\\").replace('"', "\\\"");
-                    write!(out, "]({dest} \"{escaped_title}\")").unwrap();
-                }
-                out.push_str(&attr_block);
-            }
-            "image" => {
-                let src = child.get("src").and_then(Value::as_str).unwrap_or("");
-                let dest = format_md_link_dest(src);
-                let title = child.get("title").and_then(Value::as_str).unwrap_or("");
-                let attr_block = format_markdown_attrs(None, child);
-                out.push_str("![");
-                if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_markdown_inline(ch, out);
-                } else if let Some(alt) = child.get("alt").and_then(Value::as_str) {
-                    out.push_str(&escape_markdown_text(alt, false));
-                }
-                if title.is_empty() {
-                    write!(out, "]({dest})").unwrap();
-                } else {
-                    let escaped_title = title.replace('\\', "\\\\").replace('"', "\\\"");
-                    write!(out, "]({dest} \"{escaped_title}\")").unwrap();
-                }
-                out.push_str(&attr_block);
-            }
-            "math_inline" => {
-                let src = child.get("src").and_then(Value::as_str).unwrap_or("");
-                write!(out, "${src}$").unwrap();
-            }
-            "hard_break" => {
-                out.push_str("  \n");
-            }
-            "del" => {
-                out.push_str("~~");
-                if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_markdown_inline(ch, out);
-                }
-                out.push_str("~~");
-            }
-            "sup" => {
-                out.push('^');
-                if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_markdown_inline(ch, out);
-                }
-                out.push('^');
-            }
-            "sub" => {
-                out.push('~');
-                if let Some(ch) = child.get("children").and_then(Value::as_array) {
-                    render_markdown_inline(ch, out);
-                }
-                out.push('~');
-            }
-            "footnote_ref" => {
-                let label = child.get("label").and_then(Value::as_str).unwrap_or("");
-                write!(out, "[^{label}]").unwrap();
-            }
-            "task_marker" => {
-                let checked = child
-                    .get("checked")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false);
-                if checked {
-                    out.push_str("[x] ");
-                } else {
-                    out.push_str("[ ] ");
-                }
-            }
-            "raw_html" => {
-                let html = child.get("html").and_then(Value::as_str).unwrap_or("");
-                out.push_str(html);
-            }
-            "widget" => {
-                let name = child.get("name").and_then(Value::as_str).unwrap_or("");
-                if let Some(plugin) =
-                    crate::plugin::get_plugin(crate::plugin::PluginType::Widget, name)
-                {
-                    plugin.render_markdown(child, out);
-                } else {
-                    let ch = widget_children(child);
-                    let mut content = String::new();
-                    render_markdown_inline(&ch, &mut content);
-                    let brace = format_markdown_attrs(Some(name), child);
-                    if brace.is_empty() {
-                        write!(out, ":[{content}]{{widget}}").unwrap();
-                    } else {
-                        write!(out, ":[{content}]{brace}").unwrap();
-                    }
-                }
-            }
-            _ => {
-                let text = child.get("text").and_then(Value::as_str).unwrap_or("");
-                let at_line_start = out.is_empty() || out.ends_with('\n');
-                out.push_str(&escape_markdown_text(text, at_line_start));
-            }
         }
     }
 }

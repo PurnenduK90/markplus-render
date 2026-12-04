@@ -16,17 +16,17 @@ use serde_json::Value;
 use std::fmt::Write;
 
 use crate::blocks::attrs::{
-    HtmlAttrTarget, collect_html_classes, format_markdown_attrs, push_html_attrs_for,
-    push_html_class_list, push_html_id,
+    HtmlAttrTarget, collect_html_classes, push_html_attrs_for, push_html_class_list, push_html_id,
 };
 use crate::blocks::footnote::{alloc_html_heading_id, claim_typst_label};
 use crate::blocks::{RenderBlock, inline};
 use crate::context::heading_base_slug;
+use crate::plugin::RenderState;
 
 pub struct HeadingRenderer;
 
 impl RenderBlock for HeadingRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         let level = node
             .get("level")
             .and_then(Value::as_u64)
@@ -48,11 +48,11 @@ impl RenderBlock for HeadingRenderer {
         push_html_class_list(out, &classes);
         push_html_attrs_for(out, attrs, HtmlAttrTarget::Heading, &["id", "class"]);
         out.push('>');
-        inline::render_html_inline(children, out);
+        inline::render_html_inline(children, st, out);
         writeln!(out, "</h{level}>").unwrap();
     }
 
-    fn render_typst(node: &Value, out: &mut String) {
+    fn render_typst(node: &Value, st: &mut RenderState, out: &mut String) {
         let level = node
             .get("level")
             .and_then(Value::as_u64)
@@ -62,7 +62,7 @@ impl RenderBlock for HeadingRenderer {
         out.push_str(&prefix);
         out.push(' ');
         if let Some(children) = node.get("children").and_then(Value::as_array) {
-            inline::render_typst_inline(children, out);
+            inline::render_typst_inline(children, st, out);
         }
         if let Some(id) = node
             .get("id")
@@ -70,26 +70,6 @@ impl RenderBlock for HeadingRenderer {
             .filter(|s| claim_typst_label(s))
         {
             write!(out, " <{id}>").unwrap();
-        }
-        out.push_str("\n\n");
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        let level = node
-            .get("level")
-            .and_then(Value::as_u64)
-            .unwrap_or(1)
-            .clamp(1, 6);
-        let prefix = "#".repeat(level as usize);
-        out.push_str(&prefix);
-        out.push(' ');
-        if let Some(children) = node.get("children").and_then(Value::as_array) {
-            inline::render_markdown_inline(children, out);
-        }
-        let attr_block = format_markdown_attrs(None, node);
-        if !attr_block.is_empty() {
-            out.push(' ');
-            out.push_str(&attr_block);
         }
         out.push_str("\n\n");
     }

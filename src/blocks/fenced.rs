@@ -17,10 +17,10 @@ use std::fmt::Write;
 
 use crate::blocks::RenderBlock;
 use crate::blocks::attrs::{
-    collect_html_classes, format_markdown_attrs, push_html_attrs, push_html_class_list,
-    push_html_id,
+    collect_html_classes, push_html_attrs, push_html_class_list, push_html_id,
 };
 use crate::filters::escape_html;
+use crate::plugin::{NodeKind, RenderState};
 
 pub struct FencedRenderer;
 
@@ -43,11 +43,10 @@ fn backtick_fence(raw: &str) -> String {
 }
 
 impl RenderBlock for FencedRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         let name = node.get("name").and_then(Value::as_str).unwrap_or("");
 
-        if let Some(plugin) = crate::plugin::get_plugin(crate::plugin::PluginType::Fenced, name) {
-            plugin.render_html(node, out);
+        if st.dispatch(NodeKind::Fenced, name, node, out) {
             return;
         }
 
@@ -73,45 +72,16 @@ impl RenderBlock for FencedRenderer {
         out.push_str("</code></pre>\n");
     }
 
-    fn render_typst(node: &Value, out: &mut String) {
+    fn render_typst(node: &Value, st: &mut RenderState, out: &mut String) {
         let name = node.get("name").and_then(Value::as_str).unwrap_or("");
 
-        if let Some(plugin) = crate::plugin::get_plugin(crate::plugin::PluginType::Fenced, name) {
-            plugin.render_typst(node, out);
+        if st.dispatch(NodeKind::Fenced, name, node, out) {
             return;
         }
 
         let raw = node.get("raw").and_then(Value::as_str).unwrap_or("");
         let fence = backtick_fence(raw);
         writeln!(out, "{fence}{name}").unwrap();
-        out.push_str(raw);
-        if !raw.is_empty() && !raw.ends_with('\n') {
-            out.push('\n');
-        }
-        writeln!(out, "{fence}\n").unwrap();
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        let name = node.get("name").and_then(Value::as_str).unwrap_or("");
-
-        if let Some(plugin) = crate::plugin::get_plugin(crate::plugin::PluginType::Fenced, name) {
-            plugin.render_markdown(node, out);
-            return;
-        }
-
-        let raw = node.get("raw").and_then(Value::as_str).unwrap_or("");
-        let fence = backtick_fence(raw);
-        let attr_block = format_markdown_attrs(None, node);
-
-        out.push_str(&fence);
-        out.push_str(name);
-        if !attr_block.is_empty() {
-            if !name.is_empty() {
-                out.push(' ');
-            }
-            out.push_str(&attr_block);
-        }
-        out.push('\n');
         out.push_str(raw);
         if !raw.is_empty() && !raw.ends_with('\n') {
             out.push('\n');

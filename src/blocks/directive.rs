@@ -17,24 +17,22 @@ use std::fmt::Write;
 
 use crate::blocks::RenderBlock;
 use crate::blocks::attrs::{
-    collect_html_classes, format_markdown_attrs, push_html_attrs, push_html_class_list,
-    push_html_id, sanitize_class_token,
+    collect_html_classes, push_html_attrs, push_html_class_list, push_html_id, sanitize_class_token,
 };
 use crate::blocks::footnote::claim_typst_label;
 use crate::filters::{escape_html, escape_typst};
+use crate::plugin::{NodeKind, RenderState};
 
 pub struct DirectiveRenderer;
 
 impl RenderBlock for DirectiveRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         let name = node
             .get("name")
             .and_then(Value::as_str)
             .unwrap_or("unknown");
 
-        if let Some(plugin) = crate::plugin::get_plugin(crate::plugin::PluginType::Directive, name)
-        {
-            plugin.render_html(node, out);
+        if st.dispatch(NodeKind::Directive, name, node, out) {
             return;
         }
 
@@ -66,22 +64,20 @@ impl RenderBlock for DirectiveRenderer {
 
         if let Some(children) = node.get("children").and_then(Value::as_array) {
             for child in children {
-                crate::blocks::render_html_node(child, out);
+                crate::blocks::render_html_node(child, st, out);
             }
         }
 
         out.push_str("</div>\n</div>\n");
     }
 
-    fn render_typst(node: &Value, out: &mut String) {
+    fn render_typst(node: &Value, st: &mut RenderState, out: &mut String) {
         let name = node
             .get("name")
             .and_then(Value::as_str)
             .unwrap_or("unknown");
 
-        if let Some(plugin) = crate::plugin::get_plugin(crate::plugin::PluginType::Directive, name)
-        {
-            plugin.render_typst(node, out);
+        if st.dispatch(NodeKind::Directive, name, node, out) {
             return;
         }
 
@@ -99,7 +95,7 @@ impl RenderBlock for DirectiveRenderer {
 
         if let Some(children) = node.get("children").and_then(Value::as_array) {
             for child in children {
-                crate::blocks::render_typst_node(child, out);
+                crate::blocks::render_typst_node(child, st, out);
             }
         }
 
@@ -112,39 +108,5 @@ impl RenderBlock for DirectiveRenderer {
             write!(out, "<{id}>").unwrap();
         }
         out.push_str("\n\n");
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        let name = node
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or("unknown");
-
-        if let Some(plugin) = crate::plugin::get_plugin(crate::plugin::PluginType::Directive, name)
-        {
-            plugin.render_markdown(node, out);
-            return;
-        }
-
-        let attr_block = format_markdown_attrs(None, node);
-        if attr_block.is_empty() {
-            writeln!(out, ":::{name}").unwrap();
-        } else {
-            writeln!(out, ":::{name} {attr_block}").unwrap();
-        }
-
-        let mut inner = String::new();
-        if let Some(children) = node.get("children").and_then(Value::as_array) {
-            for child in children {
-                crate::blocks::render_markdown_node(child, &mut inner);
-            }
-        }
-        let trimmed = inner.trim_end();
-        if !trimmed.is_empty() {
-            out.push_str(trimmed);
-            out.push('\n');
-        }
-
-        out.push_str(":::\n\n");
     }
 }

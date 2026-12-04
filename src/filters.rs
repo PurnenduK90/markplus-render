@@ -187,67 +187,6 @@ pub fn escape_typst_string(text: &str) -> String {
     out
 }
 
-/// Escape plain text for canonical MarkPlus Markdown output so round-trip parsing
-/// recovers the exact AST `text` without triggering inline or block syntax.
-pub fn escape_markdown_text(text: &str, at_line_start: bool) -> String {
-    let mut out = String::with_capacity(text.len());
-    let bytes = text.as_bytes();
-    let mut prefix = if at_line_start {
-        LinePrefix::Start
-    } else {
-        LinePrefix::Body
-    };
-    let mut i = 0;
-
-    while i < text.len() {
-        let ch = text[i..].chars().next().unwrap();
-        let rest = &text[i + ch.len_utf8()..];
-        let next = bytes.get(i + ch.len_utf8()).copied();
-
-        let escape_char = match ch {
-            '\\' | '*' | '_' | '`' | '[' | ']' | '<' | '~' | '^' | '$' => true,
-            '&' => looks_like_html_entity_rest(rest),
-            '#' | '-' | '+' | '=' | '>' | ':' if prefix == LinePrefix::Start => true,
-            '.' | ')'
-                if prefix == LinePrefix::Digits && matches!(next, None | Some(b' ' | b'\t')) =>
-            {
-                true
-            }
-            _ => false,
-        };
-
-        if escape_char {
-            out.push('\\');
-        }
-        out.push(ch);
-
-        if ch == '\n' || (prefix == LinePrefix::Start && matches!(ch, ' ' | '\t' | '\r')) {
-            prefix = LinePrefix::Start;
-        } else if matches!(prefix, LinePrefix::Start | LinePrefix::Digits) && ch.is_ascii_digit() {
-            prefix = LinePrefix::Digits;
-        } else {
-            prefix = LinePrefix::Body;
-        }
-
-        i += ch.len_utf8();
-    }
-
-    out
-}
-
-fn looks_like_html_entity_rest(rest: &str) -> bool {
-    if let Some(after) = rest.strip_prefix('#') {
-        if let Some(hex) = after.strip_prefix(['x', 'X']) {
-            let digits = hex.bytes().take_while(u8::is_ascii_hexdigit).count();
-            return (1..=6).contains(&digits) && hex.as_bytes().get(digits) == Some(&b';');
-        }
-        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
-        return (1..=7).contains(&digits) && after.as_bytes().get(digits) == Some(&b';');
-    }
-    let name_len = rest.bytes().take_while(u8::is_ascii_alphanumeric).count();
-    (2..=32).contains(&name_len) && rest.as_bytes().get(name_len) == Some(&b';')
-}
-
 // ---------------------------------------------------------------------------
 // Filter: slugify
 // ---------------------------------------------------------------------------
@@ -428,18 +367,6 @@ mod tests {
         assert_eq!(
             sanitize_and_escape_href("data:image/png;base64,AAAA", true),
             "data:image/png;base64,AAAA"
-        );
-    }
-
-    #[test]
-    fn markdown_escaping_protects_inline_entities_and_line_starts() {
-        assert_eq!(
-            escape_markdown_text("*not em* &#35; &amp; a & b [x] `c` ~s~ ^p^ $m$", false),
-            "\\*not em\\* \\&#35; \\&amp; a & b \\[x\\] \\`c\\` \\~s\\~ \\^p\\^ \\$m\\$"
-        );
-        assert_eq!(
-            escape_markdown_text("# H\n- li\n1. ord\n> q\n: def\n1.5", true),
-            "\\# H\n\\- li\n1\\. ord\n\\> q\n\\: def\n1.5"
         );
     }
 

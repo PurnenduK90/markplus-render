@@ -17,11 +17,12 @@ use std::fmt::Write;
 
 use crate::blocks::RenderBlock;
 use crate::filters::{escape_html, escape_typst_string};
+use crate::plugin::RenderState;
 
 pub struct MathBlockRenderer;
 
 impl RenderBlock for MathBlockRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, _st: &mut RenderState, out: &mut String) {
         let src = node.get("src").and_then(Value::as_str).unwrap_or("");
         writeln!(
             out,
@@ -32,15 +33,10 @@ impl RenderBlock for MathBlockRenderer {
         .unwrap();
     }
 
-    fn render_typst(node: &Value, out: &mut String) {
+    fn render_typst(node: &Value, _st: &mut RenderState, out: &mut String) {
         let src = node.get("src").and_then(Value::as_str).unwrap_or("");
         out.push_str(&render_typst_math(src, true));
         out.push_str("\n\n");
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        let src = node.get("src").and_then(Value::as_str).unwrap_or("");
-        write!(out, "$$\n{}\n$$\n\n", src).unwrap();
     }
 }
 

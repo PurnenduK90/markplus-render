@@ -15,11 +15,12 @@
 use serde_json::Value;
 
 use crate::blocks::{RenderBlock, inline};
+use crate::plugin::RenderState;
 
 pub struct ParagraphRenderer;
 
 impl RenderBlock for ParagraphRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         let children = node
             .get("children")
             .and_then(Value::as_array)
@@ -27,20 +28,13 @@ impl RenderBlock for ParagraphRenderer {
             .unwrap_or(&[]);
 
         out.push_str("<p>");
-        inline::render_html_inline(children, out);
+        inline::render_html_inline(children, st, out);
         out.push_str("</p>\n");
     }
 
-    fn render_typst(node: &Value, out: &mut String) {
+    fn render_typst(node: &Value, st: &mut RenderState, out: &mut String) {
         if let Some(children) = node.get("children").and_then(Value::as_array) {
-            inline::render_typst_inline(children, out);
-        }
-        out.push_str("\n\n");
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        if let Some(children) = node.get("children").and_then(Value::as_array) {
-            inline::render_markdown_inline(children, out);
+            inline::render_typst_inline(children, st, out);
         }
         out.push_str("\n\n");
     }

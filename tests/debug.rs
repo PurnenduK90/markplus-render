@@ -2,11 +2,12 @@
 //    Apache-2.0 License
 
 //! Contract tests for standalone `SiteAsset`, `PostProcessPipeline`, `RenderEngine`,
-//! disk template loading, `render_to_file`, error handling, and `MarkplusPlugin` dispatch.
+//! disk template loading, `render_to_file`, error handling, and `RenderPlugin` dispatch.
 
-use markplus_render::plugin::{MarkplusPlugin, PluginType, register_plugin};
+use markplus_render::plugin::{NodeKind, RenderCx, RenderPlugin, node_children};
 use markplus_render::{
     ImagePathRewriter, PostProcessPipeline, RenderEngine, RenderError, SchemaVersion, SiteAsset,
+    Target,
 };
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -17,105 +18,70 @@ const TYP_TMPL: &str = include_str!("../templates/default/article.typ.jinja");
 
 struct MockBadgeWidgetPlugin;
 
-impl MarkplusPlugin for MockBadgeWidgetPlugin {
-    fn name(&self) -> &'static str {
+impl RenderPlugin for MockBadgeWidgetPlugin {
+    fn name(&self) -> &str {
         "test_badge"
     }
 
-    fn plugin_type(&self) -> PluginType {
-        PluginType::Widget
+    fn kind(&self) -> NodeKind {
+        NodeKind::Widget
     }
 
-    fn render_html(&self, node: &Value, out: &mut String) {
-        let ch = node
-            .get("children")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        out.push_str("<span class=\"custom-badge\">");
-        markplus_render::blocks::inline::render_html_inline(ch, out);
-        out.push_str("</span>");
-    }
-
-    fn render_typst(&self, node: &Value, out: &mut String) {
-        let ch = node
-            .get("children")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        out.push_str("#box[BADGE: ");
-        markplus_render::blocks::inline::render_typst_inline(ch, out);
-        out.push(']');
-    }
-
-    fn render_markdown(&self, node: &Value, out: &mut String) {
-        let ch = node
-            .get("children")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        out.push_str(":[");
-        markplus_render::blocks::inline::render_markdown_inline(ch, out);
-        out.push_str("]{test_badge}");
+    fn render(&self, node: &Value, cx: &mut RenderCx<'_>) {
+        match cx.target() {
+            Target::Html => cx.push_str("<span class=\"custom-badge\">"),
+            Target::Typst => cx.push_str("#box[BADGE: "),
+        }
+        cx.render_inlines(node_children(node));
+        match cx.target() {
+            Target::Html => cx.push_str("</span>"),
+            Target::Typst => cx.push_str("]"),
+        }
     }
 }
 
 struct MockPanelDirectivePlugin;
 
-impl MarkplusPlugin for MockPanelDirectivePlugin {
-    fn name(&self) -> &'static str {
+impl RenderPlugin for MockPanelDirectivePlugin {
+    fn name(&self) -> &str {
         "test_panel_dir"
     }
 
-    fn plugin_type(&self) -> PluginType {
-        PluginType::Directive
+    fn kind(&self) -> NodeKind {
+        NodeKind::Directive
     }
 
-    fn render_html(&self, node: &Value, out: &mut String) {
-        let ch = node
-            .get("children")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        out.push_str("<section class=\"custom-panel\">");
-        for b in ch {
-            markplus_render::blocks::render_html_node(b, out);
+    fn render(&self, node: &Value, cx: &mut RenderCx<'_>) {
+        match cx.target() {
+            Target::Html => {
+                cx.push_str("<section class=\"custom-panel\">");
+                cx.render_blocks(node_children(node));
+                cx.push_str("</section>\n");
+            }
+            Target::Typst => cx.push_str("#block[PANEL]\n\n"),
         }
-        out.push_str("</section>\n");
-    }
-
-    fn render_typst(&self, _node: &Value, out: &mut String) {
-        out.push_str("#block[PANEL]\n\n");
-    }
-
-    fn render_markdown(&self, _node: &Value, out: &mut String) {
-        out.push_str(":::test_panel_dir\ncustom\n:::\n\n");
     }
 }
 
 struct MockDiagramFencedPlugin;
 
-impl MarkplusPlugin for MockDiagramFencedPlugin {
-    fn name(&self) -> &'static str {
+impl RenderPlugin for MockDiagramFencedPlugin {
+    fn name(&self) -> &str {
         "test_diagram_fence"
     }
 
-    fn plugin_type(&self) -> PluginType {
-        PluginType::Fenced
+    fn kind(&self) -> NodeKind {
+        NodeKind::Fenced
     }
 
-    fn render_html(&self, node: &Value, out: &mut String) {
-        let raw = node.get("raw").and_then(Value::as_str).unwrap_or("");
-        out.push_str(&format!("<figure class=\"diagram\">{raw}</figure>\n"));
-    }
-
-    fn render_typst(&self, _node: &Value, out: &mut String) {
-        out.push_str("#figure[DIAGRAM]\n\n");
-    }
-
-    fn render_markdown(&self, node: &Value, out: &mut String) {
-        let raw = node.get("raw").and_then(Value::as_str).unwrap_or("");
-        out.push_str(&format!("```test_diagram_fence\n{raw}\n```\n\n"));
+    fn render(&self, node: &Value, cx: &mut RenderCx<'_>) {
+        match cx.target() {
+            Target::Html => {
+                let raw = node.get("raw").and_then(Value::as_str).unwrap_or("");
+                cx.push_str(&format!("<figure class=\"diagram\">{raw}</figure>\n"));
+            }
+            Target::Typst => cx.push_str("#figure[DIAGRAM]\n\n"),
+        }
     }
 }
 
@@ -234,17 +200,13 @@ fn engine_loads_templates_from_disk_and_writes_outputs() {
 
     let html_path = dir.path().join("out.html");
     let typ_path = dir.path().join("out.typ");
-    let md_path = dir.path().join("out.md");
-    let bad_path = dir.path().join("out.txt");
+    let bad_path = dir.path().join("out.md");
 
     engine
         .render_to_file(&asset, "default/article.html.jinja", &html_path)
         .unwrap();
     engine
         .render_to_file(&asset, "default/article.typ.jinja", &typ_path)
-        .unwrap();
-    engine
-        .render_to_file(&asset, "default/article.html.jinja", &md_path)
         .unwrap();
     let err = engine
         .render_to_file(&asset, "default/article.html.jinja", &bad_path)
@@ -257,16 +219,14 @@ fn engine_loads_templates_from_disk_and_writes_outputs() {
             .contains("Disk Test")
     );
     assert!(std::fs::read_to_string(typ_path).unwrap().contains("Body"));
-    assert_eq!(std::fs::read_to_string(md_path).unwrap().trim(), "Body");
 }
 
 #[test]
-fn plugins_and_inline_fallback_edges_render_across_all_three_targets() {
-    register_plugin(Arc::new(MockBadgeWidgetPlugin));
-    register_plugin(Arc::new(MockPanelDirectivePlugin));
-    register_plugin(Arc::new(MockDiagramFencedPlugin));
-
+fn plugins_and_inline_fallback_edges_render_to_html_and_typst() {
     let eng = RenderEngine::builder()
+        .with_plugin(Arc::new(MockBadgeWidgetPlugin))
+        .with_plugin(Arc::new(MockPanelDirectivePlugin))
+        .with_plugin(Arc::new(MockDiagramFencedPlugin))
         .build_with_templates(HashMap::new())
         .unwrap();
     let asset = SiteAsset::new(
@@ -319,7 +279,6 @@ fn plugins_and_inline_fallback_edges_render_across_all_three_targets() {
 
     let html = eng.render_html_body(&asset).unwrap();
     let typ = eng.render_typst_body(&asset).unwrap();
-    let md = eng.render_markdown(&asset).unwrap();
 
     assert!(html.contains("<span class=\"custom-badge\"><strong>NEW</strong></span>"));
     assert!(html.contains("<section class=\"custom-panel\"><p>Inner</p>"));
@@ -335,11 +294,6 @@ fn plugins_and_inline_fallback_edges_render_across_all_three_targets() {
     assert!(typ.contains("#strike[old]#super[2]#sub[0]"));
     assert!(typ.contains("#block[PANEL]"));
     assert!(typ.contains("#figure[DIAGRAM]"));
-
-    assert!(md.contains(":[**NEW**]{test_badge}"));
-    assert!(md.contains(":::test_panel_dir\ncustom\n:::"));
-    assert!(md.contains("```test_diagram_fence\nA->B\n```"));
-    assert!(md.contains("<div>block</div>"));
 }
 
 #[cfg(feature = "pdf")]

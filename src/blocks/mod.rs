@@ -14,6 +14,9 @@
 
 use serde_json::Value;
 
+use crate::plugin::{PluginRegistry, RenderState};
+use crate::target::Target;
+
 pub mod attrs;
 pub mod blockquote;
 pub mod definition_list;
@@ -29,10 +32,13 @@ pub mod math;
 pub mod paragraph;
 pub mod table;
 
-pub trait RenderBlock {
-    fn render_html(node: &Value, out: &mut String);
-    fn render_typst(node: &Value, out: &mut String);
-    fn render_markdown(node: &Value, out: &mut String);
+/// A built-in renderer for one block node type, one method per target.
+///
+/// `st` carries the engine's plugins and the assets collected so far, so
+/// nested nodes (plugin nodes among them) dispatch through the same registry.
+pub(crate) trait RenderBlock {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String);
+    fn render_typst(node: &Value, st: &mut RenderState, out: &mut String);
 }
 
 /// Returns `true` if `t` identifies an AST `v2.0` block-level node type.
@@ -54,87 +60,94 @@ pub fn is_block_type(t: &str) -> bool {
     )
 }
 
-/// Render a full AST `v2.0` block array to HTML with document-scoped unique heading and footnote IDs.
+/// Render a full AST `v2.0` block array to HTML with document-scoped unique
+/// heading and footnote IDs, using only the built-in renderers (no plugins).
+///
+/// Use [`RenderEngine::render_body`](crate::RenderEngine::render_body) to
+/// render with an engine's plugins and collect their assets.
 pub fn render_html_document(ast: &[Value], out: &mut String) {
-    footnote::with_html_document_scope(ast, || {
-        for node in ast {
-            render_html_node(node, out);
-        }
-    });
+    let mut st = RenderState::new(PluginRegistry::default(), Target::Html);
+    render_document(ast, &mut st, out);
 }
 
-/// Render a full AST `v2.0` block array to Typst with inline `#footnote[...]` and label resolution.
+/// Render a full AST `v2.0` block array to Typst with inline `#footnote[...]`
+/// and label resolution, using only the built-in renderers (no plugins).
 pub fn render_typst_document(ast: &[Value], out: &mut String) {
-    footnote::with_typst_footnotes(ast, || {
-        for node in ast {
-            render_typst_node(node, out);
-        }
-    });
+    let mut st = RenderState::new(PluginRegistry::default(), Target::Typst);
+    render_document(ast, &mut st, out);
 }
 
-/// Render a full AST `v2.0` block array to Markdown.
-pub fn render_markdown_document(ast: &[Value], out: &mut String) {
-    for node in ast {
-        render_markdown_node(node, out);
+/// Render a full document for `st`'s target inside a fresh document scope
+/// (unique HTML heading/footnote IDs, Typst footnotes and labels).
+pub(crate) fn render_document(ast: &[Value], st: &mut RenderState, out: &mut String) {
+    match st.target() {
+        Target::Html => footnote::with_html_document_scope(ast, || {
+            for node in ast {
+                render_html_node(node, st, out);
+            }
+        }),
+        Target::Typst => footnote::with_typst_footnotes(ast, || {
+            for node in ast {
+                render_typst_node(node, st, out);
+            }
+        }),
+    }
+}
+
+/// Render block nodes for `st`'s target, inside the current document scope.
+pub(crate) fn render_nodes(nodes: &[Value], st: &mut RenderState, out: &mut String) {
+    for node in nodes {
+        match st.target() {
+            Target::Html => render_html_node(node, st, out),
+            Target::Typst => render_typst_node(node, st, out),
+        }
+    }
+}
+
+/// Render inline nodes for `st`'s target, inside the current document scope.
+pub(crate) fn render_inline_nodes(nodes: &[Value], st: &mut RenderState, out: &mut String) {
+    match st.target() {
+        Target::Html => inline::render_html_inline(nodes, st, out),
+        Target::Typst => inline::render_typst_inline(nodes, st, out),
     }
 }
 
 /// Dispatches an AST node to the appropriate HTML block renderer.
-pub fn render_html_node(node: &Value, out: &mut String) {
+pub(crate) fn render_html_node(node: &Value, st: &mut RenderState, out: &mut String) {
     let t = node.get("t").and_then(|v| v.as_str()).unwrap_or("");
     match t {
-        "heading" => heading::HeadingRenderer::render_html(node, out),
-        "paragraph" => paragraph::ParagraphRenderer::render_html(node, out),
-        "fenced" => fenced::FencedRenderer::render_html(node, out),
-        "math_block" => math::MathBlockRenderer::render_html(node, out),
-        "blockquote" => blockquote::BlockquoteRenderer::render_html(node, out),
-        "list" => list::ListRenderer::render_html(node, out),
-        "table" => table::TableRenderer::render_html(node, out),
-        "definition_list" => definition_list::DefinitionListRenderer::render_html(node, out),
-        "hr" => hr::HrRenderer::render_html(node, out),
-        "html_block" | "raw_html" => html::HtmlBlockRenderer::render_html(node, out),
-        "footnote_def" => footnote::FootnoteDefRenderer::render_html(node, out),
-        "directive" => directive::DirectiveRenderer::render_html(node, out),
+        "heading" => heading::HeadingRenderer::render_html(node, st, out),
+        "paragraph" => paragraph::ParagraphRenderer::render_html(node, st, out),
+        "fenced" => fenced::FencedRenderer::render_html(node, st, out),
+        "math_block" => math::MathBlockRenderer::render_html(node, st, out),
+        "blockquote" => blockquote::BlockquoteRenderer::render_html(node, st, out),
+        "list" => list::ListRenderer::render_html(node, st, out),
+        "table" => table::TableRenderer::render_html(node, st, out),
+        "definition_list" => definition_list::DefinitionListRenderer::render_html(node, st, out),
+        "hr" => hr::HrRenderer::render_html(node, st, out),
+        "html_block" | "raw_html" => html::HtmlBlockRenderer::render_html(node, st, out),
+        "footnote_def" => footnote::FootnoteDefRenderer::render_html(node, st, out),
+        "directive" => directive::DirectiveRenderer::render_html(node, st, out),
         _ => {}
     }
 }
 
 /// Dispatches an AST node to the appropriate Typst block renderer.
-pub fn render_typst_node(node: &Value, out: &mut String) {
+pub(crate) fn render_typst_node(node: &Value, st: &mut RenderState, out: &mut String) {
     let t = node.get("t").and_then(|v| v.as_str()).unwrap_or("");
     match t {
-        "heading" => heading::HeadingRenderer::render_typst(node, out),
-        "paragraph" => paragraph::ParagraphRenderer::render_typst(node, out),
-        "fenced" => fenced::FencedRenderer::render_typst(node, out),
-        "math_block" => math::MathBlockRenderer::render_typst(node, out),
-        "blockquote" => blockquote::BlockquoteRenderer::render_typst(node, out),
-        "list" => list::ListRenderer::render_typst(node, out),
-        "table" => table::TableRenderer::render_typst(node, out),
-        "definition_list" => definition_list::DefinitionListRenderer::render_typst(node, out),
-        "hr" => hr::HrRenderer::render_typst(node, out),
-        "html_block" | "raw_html" => html::HtmlBlockRenderer::render_typst(node, out),
-        "footnote_def" => footnote::FootnoteDefRenderer::render_typst(node, out),
-        "directive" => directive::DirectiveRenderer::render_typst(node, out),
-        _ => {}
-    }
-}
-
-/// Dispatches an AST node to the appropriate Markdown block renderer.
-pub fn render_markdown_node(node: &Value, out: &mut String) {
-    let t = node.get("t").and_then(|v| v.as_str()).unwrap_or("");
-    match t {
-        "heading" => heading::HeadingRenderer::render_markdown(node, out),
-        "paragraph" => paragraph::ParagraphRenderer::render_markdown(node, out),
-        "fenced" => fenced::FencedRenderer::render_markdown(node, out),
-        "math_block" => math::MathBlockRenderer::render_markdown(node, out),
-        "blockquote" => blockquote::BlockquoteRenderer::render_markdown(node, out),
-        "list" => list::ListRenderer::render_markdown(node, out),
-        "table" => table::TableRenderer::render_markdown(node, out),
-        "definition_list" => definition_list::DefinitionListRenderer::render_markdown(node, out),
-        "hr" => hr::HrRenderer::render_markdown(node, out),
-        "html_block" | "raw_html" => html::HtmlBlockRenderer::render_markdown(node, out),
-        "footnote_def" => footnote::FootnoteDefRenderer::render_markdown(node, out),
-        "directive" => directive::DirectiveRenderer::render_markdown(node, out),
+        "heading" => heading::HeadingRenderer::render_typst(node, st, out),
+        "paragraph" => paragraph::ParagraphRenderer::render_typst(node, st, out),
+        "fenced" => fenced::FencedRenderer::render_typst(node, st, out),
+        "math_block" => math::MathBlockRenderer::render_typst(node, st, out),
+        "blockquote" => blockquote::BlockquoteRenderer::render_typst(node, st, out),
+        "list" => list::ListRenderer::render_typst(node, st, out),
+        "table" => table::TableRenderer::render_typst(node, st, out),
+        "definition_list" => definition_list::DefinitionListRenderer::render_typst(node, st, out),
+        "hr" => hr::HrRenderer::render_typst(node, st, out),
+        "html_block" | "raw_html" => html::HtmlBlockRenderer::render_typst(node, st, out),
+        "footnote_def" => footnote::FootnoteDefRenderer::render_typst(node, st, out),
+        "directive" => directive::DirectiveRenderer::render_typst(node, st, out),
         _ => {}
     }
 }

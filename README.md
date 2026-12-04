@@ -1,6 +1,6 @@
 # markplus_render
 
-HTML, Typst, Markdown, and PDF renderer for the [MarkPlus](https://github.com/PurnenduK90/markplus-core) ecosystem.
+HTML, Typst, and PDF renderer for the [MarkPlus](https://github.com/PurnenduK90/markplus-core) ecosystem.
 
 Consumes a standalone AST `v2.0` [`SiteAsset`](src/asset.rs) (wire format defined by `markplus-ast.v2.0.schema.json`) with **no dependency on `markplus_core`**, and emits:
 
@@ -8,7 +8,6 @@ Consumes a standalone AST `v2.0` [`SiteAsset`](src/asset.rs) (wire format define
 |---|---|
 | **HTML** | AST `v2.0` → MiniJinja `*.html.jinja` template (or body fragment) → `.html` string |
 | **Typst source** | AST `v2.0` → MiniJinja `*.typ.jinja` template (or body markup) → `.typ` string |
-| **Markdown** | AST `v2.0` → MarkPlus Markdown `.md` string |
 | **PDF (native)** | Typst source → `typst-as-lib` (`pdf` feature) → `%PDF-` bytes |
 
 ## Quick start
@@ -17,11 +16,10 @@ Consumes a standalone AST `v2.0` [`SiteAsset`](src/asset.rs) (wire format define
 use markplus_render::{RenderEngine, SiteAsset};
 
 let asset = SiteAsset::from_json_str(ast_json)?;
-let engine = RenderEngine::builder().build()?; // loads templates/ dir
+let engine = RenderEngine::builder().build()?; // built-in `default` theme + templates/ dir
 
 let html      = engine.render_html(&asset, "default/article.html.jinja")?;
 let typst_src = engine.render_typst_string(&asset, "default/article.typ.jinja")?;
-let markdown  = engine.render_markdown(&asset)?;
 #[cfg(feature = "pdf")]
 let (pdf_bytes, warnings) = engine.compile_pdf_with_warnings(&typst_src)?;
 ```
@@ -33,24 +31,139 @@ let (pdf_bytes, warnings) = engine.compile_pdf_with_warnings(&typst_src)?;
 | `pdf` | ✓ | Enables Typst-to-PDF compilation via `typst` / `typst-as-lib` (native only) |
 | `wasm` | off | Adds `wasm-bindgen` exports cleanly without Typst/font/FS overhead (`--no-default-features --features wasm`) |
 
-## Template directory
+## Themes & PDF
 
-Default templates live in `templates/default/`:
+A **theme** supplies the page template and the styling of the basic elements,
+with one set per target: CSS/JS for HTML, `#set`/`#show` rules (a Typst
+preamble) and fonts for Typst/PDF. Plugins render their own nodes on top and
+add their assets **after** the theme's (deduplicated).
 
-```text
-templates/
-└── default/
-    ├── article.html.jinja   ← HTML article
-    └── article.typ.jinja    ← Typst article (→ PDF)
-```
-
-Override at runtime:
+The built-in `default` theme is embedded in the crate, so an engine works with
+no templates or themes directory:
 
 ```rust
 let engine = RenderEngine::builder()
-    .with_templates(Path::new("/my/custom/templates"))
+    .with_themes_dir("themes")              // native: <dir>/<name>/theme.toml ...
+    .with_theme_bundle(my_bundle)           // or register in memory (also WASM)
+    .with_theme_variable("accent", "#c00")  // engine-wide override
     .build()?;
+
+let html = engine.render_html_with_theme(&asset, "default")?;
+let typ  = engine.render_typst_with_theme(&asset, "paper")?;
+let page = engine.render_with_theme(&asset, Target::Html, "paper")?;
+#[cfg(feature = "pdf")]
+let pdf  = engine.render_pdf_with_theme(&asset, "paper")?;   // theme fonts included
 ```
+
+### Theme directory layout
+
+```text
+<themes_dir>/<name>/
+├── theme.toml               name, description, version, extends, [variables]
+├── html/
+│   ├── page.html.jinja      page template
+│   ├── **/*.jinja           partials (include them by relative name)
+│   ├── **/*.css             -> assets.css, sorted by path
+│   └── **/*.js              -> assets.js,  sorted by path
+└── typst/
+    ├── page.typ.jinja       page template
+    ├── **/*.jinja           partials
+    ├── **/*.typ             -> assets.preamble, sorted by path
+    └── fonts/*.{ttf,otf,ttc,otc}
+```
+
+```toml
+name = "paper"              # defaults to the directory name
+description = "A clean article theme"
+version = "1.0.0"
+extends = "default"         # optional: inherit pages, partials, assets, fonts
+
+[variables]
+accent = "#1565c0"
+```
+
+See [`themes/default/`](themes/default) for a complete example. Theme
+templates are namespaced as `@<theme>/<target>/<path>` (e.g.
+`@default/html/page.html.jinja`), so two themes never collide; inside a theme,
+relative names resolve within the same theme set. With `extends`, a child's
+file replaces the parent's file of the same path, variables merge (child wins),
+and assets/fonts are the parent's followed by the child's.
+
+### Template context
+
+| Variable | Content |
+|---|---|
+| `meta`, `toc`, `body`, `plugin_data` | front matter, headings, rendered body (`\| safe`), core plugin data |
+| `theme` | merged variables: theme `[variables]` → document `theme:` table → `with_theme_variable` (later wins) |
+| `assets` | `css`, `js`, `preamble`: theme assets first, then plugin assets |
+
+The default theme exposes its variables as CSS custom properties (`--mp-<name>`)
+and as the Typst dictionary `mp-theme`, which its CSS and preamble read.
+
+### Template-name API (backward compatible)
+
+`render_html(asset, name)`, `render_typst_string(asset, name)` and
+`render_to_file(asset, name, dest)` render a named template loaded with
+`with_templates(dir)` (default `templates/`) or `build_with_templates(map)`,
+using the `default` theme's variables and assets. The bundled
+`templates/default/article.{html,typ}.jinja` are the default theme's pages.
+
+### PDF fonts
+
+With the `pdf` feature (native only), Typst is compiled in-process. Fonts are
+looked up in this order: engine fonts (`with_font_bytes(Vec<u8>)`), then the
+theme's `typst/fonts/` (or the `fonts` passed to
+`compile_pdf_with_fonts(src, &fonts)`), then system fonts as a fallback.
+`compile_pdf` / `compile_pdf_with_warnings` use engine and system fonts.
+Remote Typst packages stay disabled unless `with_remote_packages(true)`.
+
+## Plugins
+
+A render plugin renders its own AST nodes on top of the built-in renderers. Plugins are registered **per engine**: two engines never share plugins, and there is no global registry.
+
+| `NodeKind` | AST node | Matched by |
+|---|---|---|
+| `Directive` | block `directive` (`:::name`) | `name` |
+| `Fenced` | block `fenced` code | `name` (the info-string language) |
+| `Widget` | inline `widget` (`:name[...]`) | `name` |
+
+A plugin provides one render set per `Target` (`Html`, `Typst`). `supports(target)` says which targets it renders; for any other target the built-in renderer handles the node. `assets(target)` lists the page resources it needs (HTML `css` / `js`, Typst `preamble`); they are added to `RenderedBody::assets`, and so to the page template's `assets`, once per plugin actually used in the document.
+
+```rust
+use std::sync::Arc;
+use markplus_render::{Assets, NodeKind, RenderCx, RenderEngine, RenderPlugin, Target};
+use markplus_render::plugin::node_children;
+use serde_json::Value;
+
+struct Note;
+
+impl RenderPlugin for Note {
+    fn name(&self) -> &str { "note" }
+    fn kind(&self) -> NodeKind { NodeKind::Directive }
+    fn supports(&self, target: Target) -> bool { target == Target::Html } // Typst: built-in
+    fn render(&self, node: &Value, cx: &mut RenderCx<'_>) {
+        cx.push_str("<aside class=\"note\">\n");
+        cx.render_blocks(node_children(node)); // nested plugins, heading IDs, footnotes still work
+        cx.push_str("</aside>\n");
+    }
+    fn assets(&self, _target: Target) -> Assets {
+        let mut a = Assets::default();
+        a.push_css(".note { border-left: 3px solid teal; }");
+        a
+    }
+}
+
+let engine = RenderEngine::builder()
+    .with_plugin(Arc::new(Note))      // or .with_plugins([...])
+    .build()?;
+let page = engine.render_html(&asset, "default/article.html.jinja")?; // `assets.css` holds the note CSS
+```
+
+`RenderCx` is what a plugin renders into: `target()`, `push_str` / `out()` / `write!`, `assets_mut()` for node-dependent assets, and `render_blocks` / `render_inlines` (or the `*_to_string` variants) to render child nodes through the same engine.
+
+**WASM:** each `MarkplusRenderWasm` holds its own registry. `register_js_plugin(kind, name, htmlFn, typstFn?)` adds a JS plugin; each callback receives `(node, children)` (the node as a plain object, its children already rendered for that target) and returns a string. Without `typstFn` the built-in Typst renderer is used. A callback that throws or returns a non-string fails the render call.
+
+**Trust:** plugin output is inserted verbatim; escaping untrusted node content is the plugin's job.
 
 ## Safety & Trust Model
 

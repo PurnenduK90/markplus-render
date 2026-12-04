@@ -21,6 +21,7 @@ use crate::blocks::RenderBlock;
 use crate::blocks::attrs::{is_safe_typst_label, sanitize_class_token};
 use crate::context::SlugTracker;
 use crate::filters::{escape_html, escape_typst};
+use crate::plugin::RenderState;
 
 pub struct FootnoteDefRenderer;
 
@@ -265,7 +266,11 @@ pub(crate) fn claim_typst_label(label: &str) -> bool {
 
 /// Resolve a `footnote_ref` label into an inline Typst `#footnote[...]` (or cross-ref).
 /// Returns `true` if a matching `footnote_def` was resolved in the active document scope.
-pub(crate) fn resolve_typst_footnote_ref(label: &str, out: &mut String) -> bool {
+pub(crate) fn resolve_typst_footnote_ref(
+    label: &str,
+    st: &mut RenderState,
+    out: &mut String,
+) -> bool {
     let resolved: Option<(bool, String, Vec<Value>)> = TYPST_DOC_STATE.with(|cell| {
         let mut stack = cell.borrow_mut();
         let state = stack.last_mut()?;
@@ -287,7 +292,7 @@ pub(crate) fn resolve_typst_footnote_ref(label: &str, out: &mut String) -> bool 
     } else {
         let mut body = String::new();
         for child in &children {
-            crate::blocks::render_typst_node(child, &mut body);
+            crate::blocks::render_typst_node(child, st, &mut body);
         }
         let trimmed = body.trim();
         write!(out, "#footnote[{trimmed}]<{typst_label}>").unwrap();
@@ -300,7 +305,7 @@ fn has_active_footnote_scope() -> bool {
 }
 
 impl RenderBlock for FootnoteDefRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         let label = node.get("label").and_then(Value::as_str).unwrap_or("");
         let fn_id = alloc_html_footnote_def(label);
         let safe_lbl = escape_html(label);
@@ -314,13 +319,13 @@ impl RenderBlock for FootnoteDefRenderer {
         writeln!(out, "  <sup>{safe_lbl}</sup>").unwrap();
 
         for child in children {
-            crate::blocks::render_html_node(child, out);
+            crate::blocks::render_html_node(child, st, out);
         }
 
         out.push_str("</div>\n");
     }
 
-    fn render_typst(node: &Value, out: &mut String) {
+    fn render_typst(node: &Value, st: &mut RenderState, out: &mut String) {
         if has_active_footnote_scope() {
             // Resolved inline at `footnote_ref` sites inside `render_typst_document`.
             return;
@@ -334,7 +339,7 @@ impl RenderBlock for FootnoteDefRenderer {
             .unwrap_or(&[]);
         let mut body = String::new();
         for child in children {
-            crate::blocks::render_typst_node(child, &mut body);
+            crate::blocks::render_typst_node(child, st, &mut body);
         }
         let trimmed = body.trim();
         if !trimmed.is_empty() || !label.is_empty() {
@@ -346,31 +351,5 @@ impl RenderBlock for FootnoteDefRenderer {
             .unwrap();
             out.push('\n');
         }
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        let label = node.get("label").and_then(Value::as_str).unwrap_or("");
-        write!(out, "[^{}]: ", label).unwrap();
-
-        let mut inner = String::new();
-        if let Some(children) = node.get("children").and_then(Value::as_array) {
-            for child in children {
-                crate::blocks::render_markdown_node(child, &mut inner);
-            }
-        }
-
-        let mut first = true;
-        for line in inner.trim_end().lines() {
-            if !first {
-                out.push_str("    ");
-            }
-            out.push_str(line);
-            out.push('\n');
-            first = false;
-        }
-        if first {
-            out.push('\n');
-        }
-        out.push('\n');
     }
 }

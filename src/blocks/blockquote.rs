@@ -18,11 +18,12 @@ use std::fmt::Write;
 use crate::blocks::RenderBlock;
 use crate::blocks::attrs::sanitize_class_token;
 use crate::filters::escape_typst;
+use crate::plugin::RenderState;
 
 pub struct BlockquoteRenderer;
 
 impl RenderBlock for BlockquoteRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         let kind = node.get("kind").and_then(Value::as_str).unwrap_or("");
         let children = node
             .get("children")
@@ -37,13 +38,13 @@ impl RenderBlock for BlockquoteRenderer {
         }
 
         for child in children {
-            crate::blocks::render_html_node(child, out);
+            crate::blocks::render_html_node(child, st, out);
         }
 
         out.push_str("</blockquote>\n");
     }
 
-    fn render_typst(node: &Value, out: &mut String) {
+    fn render_typst(node: &Value, st: &mut RenderState, out: &mut String) {
         let kind = node.get("kind").and_then(Value::as_str).unwrap_or("");
         let children = node
             .get("children")
@@ -68,44 +69,15 @@ impl RenderBlock for BlockquoteRenderer {
             writeln!(out, "  *{}*", escape_typst(&kind.to_uppercase())).unwrap();
             out.push_str("  #v(0.3em)\n");
             for child in children {
-                crate::blocks::render_typst_node(child, out);
+                crate::blocks::render_typst_node(child, st, out);
             }
             out.push_str("]\n\n");
         } else {
             out.push_str("#quote(block: true)[\n");
             for child in children {
-                crate::blocks::render_typst_node(child, out);
+                crate::blocks::render_typst_node(child, st, out);
             }
             out.push_str("]\n\n");
         }
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        let kind = node.get("kind").and_then(Value::as_str).unwrap_or("");
-        if !kind.is_empty() {
-            writeln!(out, "> [!{}]", kind.to_uppercase()).unwrap();
-        }
-
-        let mut inner = String::new();
-        if let Some(children) = node.get("children").and_then(Value::as_array) {
-            for child in children {
-                crate::blocks::render_markdown_node(child, &mut inner);
-            }
-        }
-        let trimmed = inner.trim_end();
-        if trimmed.is_empty() && kind.is_empty() {
-            out.push_str(">\n\n");
-            return;
-        }
-        for line in trimmed.lines() {
-            if line.is_empty() {
-                out.push_str(">\n");
-            } else {
-                out.push_str("> ");
-                out.push_str(line);
-                out.push('\n');
-            }
-        }
-        out.push('\n');
     }
 }

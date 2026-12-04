@@ -16,6 +16,7 @@ use serde_json::Value;
 use std::fmt::Write;
 
 use crate::blocks::{RenderBlock, inline};
+use crate::plugin::RenderState;
 
 pub struct TableRenderer;
 
@@ -41,17 +42,8 @@ fn typst_align_token(align: &str) -> &'static str {
     }
 }
 
-fn md_align_divider(align: &str) -> &'static str {
-    match align {
-        "left" => ":---|",
-        "center" => ":---:|",
-        "right" => "---:|",
-        _ => "---|",
-    }
-}
-
 impl RenderBlock for TableRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         out.push_str("<table>\n");
 
         let aligns = node
@@ -74,7 +66,7 @@ impl RenderBlock for TableRenderer {
                     .and_then(Value::as_array)
                     .map(Vec::as_slice)
                     .unwrap_or(&[]);
-                inline::render_html_inline(children, out);
+                inline::render_html_inline(children, st, out);
                 out.push_str("</th>\n");
             }
             out.push_str("</tr></thead>\n");
@@ -97,7 +89,7 @@ impl RenderBlock for TableRenderer {
                     .and_then(Value::as_array)
                     .map(Vec::as_slice)
                     .unwrap_or(&[]);
-                inline::render_html_inline(children, out);
+                inline::render_html_inline(children, st, out);
                 out.push_str("</td>\n");
             }
             out.push_str("</tr>\n");
@@ -106,7 +98,7 @@ impl RenderBlock for TableRenderer {
         out.push_str("</table>\n");
     }
 
-    fn render_typst(node: &Value, out: &mut String) {
+    fn render_typst(node: &Value, st: &mut RenderState, out: &mut String) {
         let aligns = node
             .get("align")
             .and_then(Value::as_array)
@@ -149,7 +141,7 @@ impl RenderBlock for TableRenderer {
                     .map(Vec::as_slice)
                     .unwrap_or(&[]);
                 let mut cell_buf = String::new();
-                inline::render_typst_inline(children, &mut cell_buf);
+                inline::render_typst_inline(children, st, &mut cell_buf);
                 if cell_buf.is_empty() {
                     out.push_str("    [],\n");
                 } else {
@@ -168,68 +160,10 @@ impl RenderBlock for TableRenderer {
                     .and_then(Value::as_array)
                     .map(Vec::as_slice)
                     .unwrap_or(&[]);
-                inline::render_typst_inline(children, out);
+                inline::render_typst_inline(children, st, out);
                 out.push_str("],\n");
             }
         }
         out.push_str(")\n\n");
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        let aligns = node
-            .get("align")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        let headers = node
-            .get("headers")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-
-        if !headers.is_empty() {
-            out.push_str("| ");
-            for cell in headers {
-                let children = cell
-                    .get("children")
-                    .and_then(Value::as_array)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]);
-                let mut inner = String::new();
-                inline::render_markdown_inline(children, &mut inner);
-                out.push_str(&inner.replace('\n', " ").replace('|', "\\|"));
-                out.push_str(" | ");
-            }
-            out.push('\n');
-
-            out.push('|');
-            for idx in 0..headers.len() {
-                out.push_str(md_align_divider(col_align(aligns, idx)));
-            }
-            out.push('\n');
-        }
-
-        let rows = node
-            .get("rows")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        for row in rows {
-            out.push_str("| ");
-            let cells = row.as_array().map(Vec::as_slice).unwrap_or(&[]);
-            for cell in cells {
-                let children = cell
-                    .get("children")
-                    .and_then(Value::as_array)
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]);
-                let mut inner = String::new();
-                inline::render_markdown_inline(children, &mut inner);
-                out.push_str(&inner.replace('\n', " ").replace('|', "\\|"));
-                out.push_str(" | ");
-            }
-            out.push('\n');
-        }
-        out.push('\n');
     }
 }

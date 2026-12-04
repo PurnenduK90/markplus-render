@@ -16,11 +16,12 @@ use serde_json::Value;
 use std::fmt::Write;
 
 use crate::blocks::{RenderBlock, is_block_type};
+use crate::plugin::RenderState;
 
 pub struct ListRenderer;
 
 impl RenderBlock for ListRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         let ordered = node
             .get("ordered")
             .and_then(Value::as_bool)
@@ -52,9 +53,9 @@ impl RenderBlock for ListRenderer {
             for child in children {
                 let t = child.get("t").and_then(Value::as_str).unwrap_or("");
                 if is_block_type(t) {
-                    crate::blocks::render_html_node(child, out);
+                    crate::blocks::render_html_node(child, st, out);
                 } else {
-                    crate::blocks::inline::render_html_inline(std::slice::from_ref(child), out);
+                    crate::blocks::inline::render_html_inline(std::slice::from_ref(child), st, out);
                 }
             }
             out.push_str("</li>\n");
@@ -67,7 +68,7 @@ impl RenderBlock for ListRenderer {
         }
     }
 
-    fn render_typst(node: &Value, out: &mut String) {
+    fn render_typst(node: &Value, st: &mut RenderState, out: &mut String) {
         let ordered = node
             .get("ordered")
             .and_then(Value::as_bool)
@@ -103,10 +104,11 @@ impl RenderBlock for ListRenderer {
                     if !inner.is_empty() && !inner.ends_with('\n') {
                         inner.push('\n');
                     }
-                    crate::blocks::render_typst_node(child, &mut inner);
+                    crate::blocks::render_typst_node(child, st, &mut inner);
                 } else {
                     crate::blocks::inline::render_typst_inline(
                         std::slice::from_ref(child),
+                        st,
                         &mut inner,
                     );
                 }
@@ -118,65 +120,6 @@ impl RenderBlock for ListRenderer {
                 if !first {
                     if !line.is_empty() {
                         out.push_str(&indent);
-                        out.push_str(line);
-                    }
-                    out.push('\n');
-                } else {
-                    out.push_str(line);
-                    out.push('\n');
-                    first = false;
-                }
-            }
-            if first {
-                out.push('\n');
-            }
-        }
-        out.push('\n');
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        let ordered = node
-            .get("ordered")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        let start = node.get("start").and_then(Value::as_u64).unwrap_or(1) as usize;
-        let items = node
-            .get("items")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-
-        for (i, item) in items.iter().enumerate() {
-            let prefix = if ordered {
-                format!("{}. ", start + i)
-            } else {
-                "- ".to_string()
-            };
-            out.push_str(&prefix);
-
-            let mut inner = String::new();
-            if let Some(children) = item.get("children").and_then(Value::as_array) {
-                for child in children {
-                    let t = child.get("t").and_then(Value::as_str).unwrap_or("");
-                    if is_block_type(t) {
-                        if !inner.is_empty() && !inner.ends_with('\n') {
-                            inner.push('\n');
-                        }
-                        crate::blocks::render_markdown_node(child, &mut inner);
-                    } else {
-                        crate::blocks::inline::render_markdown_inline(
-                            std::slice::from_ref(child),
-                            &mut inner,
-                        );
-                    }
-                }
-            }
-
-            let mut first = true;
-            for line in inner.trim_end().lines() {
-                if !first {
-                    if !line.is_empty() {
-                        out.push_str(&" ".repeat(prefix.len()));
                         out.push_str(line);
                     }
                     out.push('\n');

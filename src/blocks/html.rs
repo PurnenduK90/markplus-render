@@ -15,11 +15,12 @@
 use serde_json::Value;
 
 use crate::blocks::RenderBlock;
+use crate::plugin::RenderState;
 
 pub struct HtmlBlockRenderer;
 
 impl RenderBlock for HtmlBlockRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, _st: &mut RenderState, out: &mut String) {
         let html = node.get("html").and_then(Value::as_str).unwrap_or("");
         out.push_str(html);
         if !html.is_empty() && !html.ends_with('\n') {
@@ -27,18 +28,7 @@ impl RenderBlock for HtmlBlockRenderer {
         }
     }
 
-    fn render_typst(_node: &Value, _out: &mut String) {
+    fn render_typst(_node: &Value, _st: &mut RenderState, _out: &mut String) {
         // Raw HTML blocks are omitted from Typst PDF output so raw tags/comments never break compilation.
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        let html = node.get("html").and_then(Value::as_str).unwrap_or("");
-        out.push_str(html);
-        if !html.ends_with('\n') {
-            out.push('\n');
-        }
-        if !html.ends_with("\n\n") {
-            out.push('\n');
-        }
     }
 }

@@ -23,7 +23,9 @@ serde       = { version = "1.0", features = ["derive"] }
 serde_json  = "1.0"
 anyhow      = "1.0"
 html-escape = "0.2.14"
-minijinja   = { version = "2", default-features = false, features = ["builtins", "serde"] }
+minijinja   = { version = "2", default-features = false, features = ["builtins", "serde", "multi_template"] }
+# theme.toml manifests (pure Rust, WASM-safe)
+toml        = { version = "0.8", default-features = false, features = ["parse"] }
 
 # ---------------------------------------------------------------------------
 # Optional wasm-bindgen glue (enabled by `--features wasm`)
@@ -32,6 +34,7 @@ wasm-bindgen             = { version = "0.2", optional = true }
 web-sys                  = { version = "0.3", features = ["console"], optional = true }
 serde-wasm-bindgen       = { version = "0.6", optional = true }
 console_error_panic_hook = { version = "0.1", optional = true }
+js-sys                   = { version = "0.3", optional = true }
 
 # ---------------------------------------------------------------------------
 # Optional PDF compilation via Typst (native only, gated by `--features pdf`)
@@ -51,7 +54,7 @@ default = ["pdf"]
 # pdf: enables Typst PDF compilation via typst / typst-as-lib (native only)
 pdf = ["dep:typst", "dep:typst-as-lib", "dep:typst-pdf", "dep:typst-kit"]
 # wasm: adds wasm-bindgen exports cleanly without Typst/font/FS overhead
-wasm = ["dep:wasm-bindgen", "dep:web-sys", "dep:serde-wasm-bindgen", "dep:console_error_panic_hook"]
+wasm = ["dep:wasm-bindgen", "dep:web-sys", "dep:serde-wasm-bindgen", "dep:console_error_panic_hook", "dep:js-sys"]
 
 # ---------------------------------------------------------------------------
 # Dev / example dependencies
@@ -60,3 +63,8 @@ wasm = ["dep:wasm-bindgen", "dep:web-sys", "dep:serde-wasm-bindgen", "dep:consol
 tempfile = "3"
 # Shared spec examples + AST fixtures (the core <-> render contract); no parser dependency.
 markplus-spec-tests = { path = "../markplus-spec-tests" }
+
+# Embedded open-source fonts (already in the typst dependency tree) so PDF
+# tests can pass font bytes without shipping binaries in this repository.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+typst-assets = { version = "0.14", features = ["fonts"] }

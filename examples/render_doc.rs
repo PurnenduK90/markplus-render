@@ -2,7 +2,7 @@
 //    Apache-2.0 License
 
 //! End-to-end example: consume an AST `v2.0` JSON [`SiteAsset`], render HTML,
-//! Typst source, Markdown, and (with `--features pdf`) compile a PDF.
+//! Typst source, and (with `--features pdf`) compile a PDF.
 //!
 //! Run with:
 //!   cargo run --example render_doc -- path/to/asset.json
@@ -99,11 +99,6 @@ fn main() -> anyhow::Result<()> {
     let typ_path = input_path.with_extension("typ");
     std::fs::write(&typ_path, &typ_src)?;
     println!("Typst written -> {}", typ_path.display());
-
-    let md_src = engine.render_markdown(&asset)?;
-    let md_path = input_path.with_extension("md");
-    std::fs::write(&md_path, &md_src)?;
-    println!("Markdown written -> {}", md_path.display());
 
     #[cfg(feature = "pdf")]
     {

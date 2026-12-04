@@ -15,11 +15,12 @@
 use serde_json::Value;
 
 use crate::blocks::{RenderBlock, inline, is_block_type};
+use crate::plugin::RenderState;
 
 pub struct DefinitionListRenderer;
 
 impl RenderBlock for DefinitionListRenderer {
-    fn render_html(node: &Value, out: &mut String) {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         let items = node
             .get("items")
             .and_then(Value::as_array)
@@ -37,7 +38,7 @@ impl RenderBlock for DefinitionListRenderer {
             match t {
                 "_def_title" => {
                     out.push_str("<dt>");
-                    inline::render_html_inline(children, out);
+                    inline::render_html_inline(children, st, out);
                     out.push_str("</dt>\n");
                 }
                 "_def_body" => {
@@ -45,9 +46,9 @@ impl RenderBlock for DefinitionListRenderer {
                     for child in children {
                         let ct = child.get("t").and_then(Value::as_str).unwrap_or("");
                         if is_block_type(ct) {
-                            crate::blocks::render_html_node(child, out);
+                            crate::blocks::render_html_node(child, st, out);
                         } else {
-                            inline::render_html_inline(std::slice::from_ref(child), out);
+                            inline::render_html_inline(std::slice::from_ref(child), st, out);
                         }
                     }
                     out.push_str("</dd>\n");
@@ -58,7 +59,7 @@ impl RenderBlock for DefinitionListRenderer {
         out.push_str("</dl>\n");
     }
 
-    fn render_typst(node: &Value, out: &mut String) {
+    fn render_typst(node: &Value, st: &mut RenderState, out: &mut String) {
         let items = node
             .get("items")
             .and_then(Value::as_array)
@@ -80,7 +81,7 @@ impl RenderBlock for DefinitionListRenderer {
                     .map(Vec::as_slice)
                     .unwrap_or(&[]);
                 let mut term_buf = String::new();
-                inline::render_typst_inline(term_children, &mut term_buf);
+                inline::render_typst_inline(term_children, st, &mut term_buf);
 
                 // Collect one or more consecutive `_def_body` entries for this term
                 let mut bodies: Vec<String> = Vec::new();
@@ -100,9 +101,13 @@ impl RenderBlock for DefinitionListRenderer {
                             if !body_buf.is_empty() && !body_buf.ends_with('\n') {
                                 body_buf.push('\n');
                             }
-                            crate::blocks::render_typst_node(child, &mut body_buf);
+                            crate::blocks::render_typst_node(child, st, &mut body_buf);
                         } else {
-                            inline::render_typst_inline(std::slice::from_ref(child), &mut body_buf);
+                            inline::render_typst_inline(
+                                std::slice::from_ref(child),
+                                st,
+                                &mut body_buf,
+                            );
                         }
                     }
                     bodies.push(body_buf.trim_end().to_string());
@@ -126,9 +131,9 @@ impl RenderBlock for DefinitionListRenderer {
                         if !body_buf.is_empty() && !body_buf.ends_with('\n') {
                             body_buf.push('\n');
                         }
-                        crate::blocks::render_typst_node(child, &mut body_buf);
+                        crate::blocks::render_typst_node(child, st, &mut body_buf);
                     } else {
-                        inline::render_typst_inline(std::slice::from_ref(child), &mut body_buf);
+                        inline::render_typst_inline(std::slice::from_ref(child), st, &mut body_buf);
                     }
                 }
                 out.push_str(&format!("  terms.item([], [{}]),\n", body_buf.trim_end()));
@@ -136,58 +141,5 @@ impl RenderBlock for DefinitionListRenderer {
             }
         }
         out.push_str(")\n\n");
-    }
-
-    fn render_markdown(node: &Value, out: &mut String) {
-        let items = node
-            .get("items")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-
-        for item in items {
-            let t = item.get("t").and_then(Value::as_str).unwrap_or("");
-            let children = item
-                .get("children")
-                .and_then(Value::as_array)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]);
-            match t {
-                "_def_title" => {
-                    inline::render_markdown_inline(children, out);
-                    out.push('\n');
-                }
-                "_def_body" => {
-                    let mut inner = String::new();
-                    for child in children {
-                        let ct = child.get("t").and_then(Value::as_str).unwrap_or("");
-                        if is_block_type(ct) {
-                            if !inner.is_empty() && !inner.ends_with('\n') {
-                                inner.push('\n');
-                            }
-                            crate::blocks::render_markdown_node(child, &mut inner);
-                        } else {
-                            inline::render_markdown_inline(std::slice::from_ref(child), &mut inner);
-                        }
-                    }
-                    let trimmed = inner.trim_end();
-                    out.push_str(": ");
-                    let mut first = true;
-                    for line in trimmed.lines() {
-                        if !first && !line.is_empty() {
-                            out.push_str("  ");
-                        }
-                        out.push_str(line);
-                        out.push('\n');
-                        first = false;
-                    }
-                    if first {
-                        out.push('\n');
-                    }
-                }
-                _ => {}
-            }
-        }
-        out.push('\n');
     }
 }

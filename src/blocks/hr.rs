@@ -15,19 +15,16 @@
 use serde_json::Value;
 
 use crate::blocks::RenderBlock;
+use crate::plugin::RenderState;
 
 pub struct HrRenderer;
 
 impl RenderBlock for HrRenderer {
-    fn render_html(_node: &Value, out: &mut String) {
+    fn render_html(_node: &Value, _st: &mut RenderState, out: &mut String) {
         out.push_str("<hr>\n");
     }
 
-    fn render_typst(_node: &Value, out: &mut String) {
+    fn render_typst(_node: &Value, _st: &mut RenderState, out: &mut String) {
         out.push_str("#line(length: 100%, stroke: 0.5pt)\n\n");
-    }
-
-    fn render_markdown(_node: &Value, out: &mut String) {
-        out.push_str("---\n\n");
     }
 }

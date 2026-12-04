@@ -17,9 +17,12 @@
 //! Renderer for the MarkPlus ecosystem. Consumes a standalone AST `v2.0` [`SiteAsset`]
 //! (matching `markplus-ast.v2.0.schema.json`) and produces:
 //!
+//! Themes and plugins share one model: each provides one set per
+//! [`Target`] (HTML, Typst). A theme supplies the page and basic-element
+//! styling; plugins render their own nodes on top and add [`Assets`].
+//!
 //! - **HTML** — via MiniJinja template (`*.html.jinja`) or raw body output
 //! - **Typst source** — via MiniJinja template (`*.typ.jinja`) or raw Typst body
-//! - **Markdown** — canonical AST-to-Markdown emission
 //! - **PDF bytes** — Typst source compiled in-process on native (`--features pdf`)
 
 pub mod asset;
@@ -28,9 +31,14 @@ pub mod context;
 pub mod engine;
 pub mod error;
 pub mod filters;
+mod page;
+#[cfg(all(feature = "pdf", not(target_arch = "wasm32")))]
+mod pdf;
 pub mod plugin;
 pub mod postprocess;
 pub mod render;
+pub mod target;
+pub mod theme;
 
 #[cfg(feature = "wasm")]
 pub mod wasm;
@@ -38,4 +46,9 @@ pub mod wasm;
 pub use asset::{SchemaVersion, SiteAsset};
 pub use engine::{RenderEngine, RenderEngineBuilder};
 pub use error::RenderError;
+pub use plugin::PluginRegistry;
+pub use plugin::{NodeKind, RenderCx, RenderPlugin};
 pub use postprocess::{ImagePathRewriter, PostProcessPipeline, PostProcessor};
+pub use target::{Assets, RenderedBody, Target};
+pub use theme::ThemeRegistry;
+pub use theme::{ResolvedTheme, ThemeBundle, ThemeManifest, ThemeSet};

@@ -1,57 +1,40 @@
-use markplus_render::plugin::{MarkplusPlugin, PluginType};
+use markplus_render::Target;
+use markplus_render::plugin::{NodeKind, RenderCx, RenderPlugin, node_children};
 use serde_json::Value;
 
 pub struct ColumnsPlugin;
 
-impl MarkplusPlugin for ColumnsPlugin {
-    fn name(&self) -> &'static str {
+impl RenderPlugin for ColumnsPlugin {
+    fn name(&self) -> &str {
         "columns"
     }
 
-    fn plugin_type(&self) -> PluginType {
-        PluginType::Directive
+    fn kind(&self) -> NodeKind {
+        NodeKind::Directive
     }
 
-    fn render_html(&self, node: &Value, out: &mut String) {
-        out.push_str("<div class=\"directive columns\" style=\"display: flex; gap: 1rem;\">\n");
-        if let Some(children) = node.get("children").and_then(|v| v.as_array()) {
-            for child in children {
-                out.push_str("<div class=\"col\" style=\"flex: 1;\">\n");
-                markplus_render::blocks::render_html_node(child, out);
-                out.push_str("</div>\n");
+    fn render(&self, node: &Value, cx: &mut RenderCx<'_>) {
+        let children = node_children(node);
+        match cx.target() {
+            Target::Html => {
+                cx.push_str(
+                    "<div class=\"directive columns\" style=\"display: flex; gap: 1rem;\">\n",
+                );
+                for child in children {
+                    cx.push_str("<div class=\"col\" style=\"flex: 1;\">\n");
+                    cx.render_blocks(std::slice::from_ref(child));
+                    cx.push_str("</div>\n");
+                }
+                cx.push_str("</div>\n");
+            }
+            Target::Typst => {
+                cx.push_str(&format!("#columns({})[\n", children.len().max(1)));
+                for child in children {
+                    cx.render_blocks(std::slice::from_ref(child));
+                    cx.push_str("#colbreak()\n");
+                }
+                cx.push_str("]\n\n");
             }
         }
-        out.push_str("</div>\n");
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn render_typst(&self, node: &Value, out: &mut String) {
-        let count = node
-            .get("children")
-            .and_then(|v| v.as_array())
-            .map(|v| v.len())
-            .unwrap_or(1);
-        out.push_str(&format!("#columns({})[\n", std::cmp::max(1, count)));
-
-        if let Some(children) = node.get("children").and_then(|v| v.as_array()) {
-            for child in children {
-                markplus_render::blocks::render_typst_node(child, out);
-                out.push_str("#colbreak()\n");
-            }
-        }
-        out.push_str("]\n\n");
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn render_markdown(&self, node: &Value, out: &mut String) {
-        out.push_str(":::columns \n");
-        if let Some(children) = node.get("children").and_then(|v| v.as_array()) {
-            for child in children {
-                out.push_str(":::col \n");
-                markplus_render::blocks::render_markdown_node(child, out);
-                out.push_str(":::\n");
-            }
-        }
-        out.push_str(":::\n\n");
     }
 }
