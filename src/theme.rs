@@ -246,7 +246,12 @@ impl ThemeBundle {
         let toml_path = dir.join("theme.toml");
         let src = std::fs::read_to_string(&toml_path)
             .map_err(|e| RenderError::Io(format!("failed to read {toml_path:?}: {e}")))?;
-        let mut manifest = ThemeManifest::from_toml_str(&src)?;
+        let mut manifest = ThemeManifest::from_toml_str(&src).map_err(|e| match e {
+            RenderError::InvalidContext(msg) => {
+                RenderError::InvalidContext(format!("{}: {msg}", toml_path.display()))
+            }
+            other => other,
+        })?;
         if manifest.name.is_empty() {
             manifest.name = dir
                 .file_name()

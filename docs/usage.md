@@ -1,486 +1,156 @@
-# markplus_render — Usage Guide
+# markplus_render usage guide
 
-Renders a [`SiteAsset`](../markplus-core/docs/usage.md) (schema + meta + AST) produced by
-`markplus_core` into **HTML**, **Typst source**, and **PDF**.
+`markplus_render` turns a MarkPlus AST (`v2.0`, produced by `markplus_core`)
+into HTML, Typst source, or PDF. This guide covers using the engine. Related
+docs:
 
-## Contents
+- [README](../README.md): overview, theme layout, plugin API, safety model;
+- [template-context.md](template-context.md): what page templates receive;
+- [creating-a-theme.md](../../markplus-themes/docs/creating-a-theme.md);
+- [creating-a-plugin.md](../../markplus-plugins/docs/creating-a-plugin.md).
 
-1. [Architecture overview](#1-architecture-overview)
-2. [Quick start](#2-quick-start)
-3. [Building the engine](#3-building-the-engine)
-4. [Rendering HTML](#4-rendering-html)
-5. [Rendering Typst source](#5-rendering-typst-source)
-6. [Compiling PDF](#6-compiling-pdf)
-7. [render_to_file convenience API](#7-render_to_file-convenience-api)
-8. [Template system](#8-template-system)
-9. [Custom filters reference](#9-custom-filters-reference)
-10. [WebAssembly usage](#10-webassembly-usage)
-11. [Feature flags](#11-feature-flags)
-12. [Error handling](#12-error-handling)
-13. [End-to-end pipeline](#13-end-to-end-pipeline)
+If you don't need control over each step, the `markplus` crate's `Pipeline`
+does parsing, plugins, themes and rendering in one call.
 
----
+## How rendering works
 
-## 1. Architecture overview
-
-```
-Markdown (.md)
-     │
-     ▼
-markplus_core::parse_document()
-     │
-     ▼
-SiteAsset { schema, meta, ast }
-     │
-     ├──── render_html()  ─────────────────► HTML string (.html)
-     │         │
-     │    MiniJinja template (*.html.jinja)
-     │
-     ├──── render_typst_string()  ─────────► Typst source (.typ)
-     │         │                                    │
-     │    MiniJinja template (*.typ.jinja)          typst compile
-     │                                              │
-     │                                             PDF
-     │
-     └──── compile_pdf()  ─────────────────► PDF bytes (Vec<u8>)
-               │
-         native: typst-as-lib + system fonts
+```mermaid
+flowchart TD
+  ast["SiteAsset (AST)"] -->|"body renderers + your RenderPlugins<br/>(per target: HTML or Typst)"| body["body string + plugin assets"]
+  body -->|"theme page template (MiniJinja)<br/>meta, toc, body, theme, assets"| html["HTML page"]
+  body -->|"theme page template (MiniJinja)"| typ["Typst source"]
+  typ -->|"pdf feature"| pdf["PDF bytes"]
 ```
 
-**Key design rule:** HTML and Typst rendering use identical MiniJinja context — only
-the template file differs. `compile_pdf` accepts any valid Typst source string,
-so it can also compile hand-written `.typ` files.
-
----
-
-## 2. Quick start
-
-```toml
-# Cargo.toml
-[dependencies]
-markplus_core  = { path = "../markplus-core" }
-markplus_render = { path = "../markplus-render" }
-```
+## 1. Build an engine
 
 ```rust
-use markplus_core::parse_document;
-use markplus_render::RenderEngine;
+use markplus_render::{RenderEngine, SiteAsset};
 
-fn main() -> anyhow::Result<()> {
-    let md = std::fs::read_to_string("my_note.md")?;
-    let asset = parse_document(&md)?;
-
-    let engine = RenderEngine::builder().build()?;   // loads templates/ dir
-
-    // HTML
-    let html = engine.render_html(&asset, "default/article.html.jinja")?;
-    std::fs::write("my_note.html", html)?;
-
-    // Typst → PDF
-    let typ_src = engine.render_typst_string(&asset, "default/article.typ.jinja")?;
-    let pdf = engine.compile_pdf(&typ_src)?;
-    std::fs::write("my_note.pdf", pdf)?;
-
-    Ok(())
-}
+let engine = RenderEngine::builder().build_with_templates(Default::default())?;
 ```
 
-Or with the single-call convenience method:
+The built-in `default` theme is always there. Common builder options:
 
-```rust
-use std::path::Path;
-
-engine.render_to_file(&asset, "default/article.html.jinja", Path::new("out.html"))?;
-engine.render_to_file(&asset, "default/article.typ.jinja",  Path::new("out.typ"))?;
-engine.render_to_file(&asset, "default/article.typ.jinja",  Path::new("out.pdf"))?;
-// .pdf extension automatically compiles Typst → PDF
-```
-
----
-
-## 3. Building the engine
-
-### From a templates directory (native, recommended)
-
-```rust
-use markplus_render::RenderEngine;
-use std::path::Path;
-
-// Default: loads templates/**/* from the "templates" directory
-let engine = RenderEngine::builder().build()?;
-
-// Override the templates directory
-let engine = RenderEngine::builder()
-    .with_templates(Path::new("/my/custom/templates"))
-    .build()?;
-```
-
-Template names are relative to the templates root, e.g.
-`"default/article.html.jinja"`.
-
-### From in-memory strings (wasm / testing)
-
-```rust
-use std::collections::HashMap;
-use markplus_render::RenderEngine;
-
-let html_tpl = include_str!("templates/default/article.html.jinja");
-let typ_tpl  = include_str!("templates/default/article.typ.jinja");
-
-let engine = RenderEngine::builder()
-    .build_with_templates(HashMap::from([
-        ("default/article.html.jinja".into(), html_tpl.into()),
-        ("default/article.typ.jinja".into(),  typ_tpl.into()),
-    ]))?;
-```
-
----
-
-## 4. Rendering HTML
-
-```rust
-let html: String = engine.render_html(&asset, "default/article.html.jinja")?;
-```
-
-The returned string is a complete `<!DOCTYPE html>` document. It includes:
-
-- `<title>` from `meta.title`
-- `<time>` formatted date from `meta.date`
-- Tag pills from `meta.tags`
-- Automatic TOC when there are ≥ 2 headings
-- All AST node types: headings, paragraphs, fenced code, tables, lists,
-  blockquotes (with GFM alert classes), math, footnotes, images, links, widgets
-
-To use a custom template, register it at engine build time and pass its name:
-
-```rust
-let engine = RenderEngine::builder()
-    .build_with_templates(HashMap::from([
-        ("blog/post.html.jinja".into(), MY_TEMPLATE.into()),
-    ]))?;
-
-let html = engine.render_html(&asset, "blog/post.html.jinja")?;
-```
-
----
-
-## 5. Rendering Typst source
-
-```rust
-let typ_src: String = engine.render_typst_string(&asset, "default/article.typ.jinja")?;
-```
-
-The returned string is valid Typst markup that can be:
-
-- Written to a `.typ` file and compiled with `typst compile`
-- Passed to [`compile_pdf`](#6-compiling-pdf) for in-process compilation
-
-The default template sets up an A4 page with Liberation fonts, numbered
-headings, and renders all block types supported by the HTML template.
-
-### Writing the `.typ` file for manual compilation
-
-```rust
-std::fs::write("out.typ", &typ_src)?;
-// Then externally: typst compile out.typ out.pdf
-```
-
----
-
-## 6. Compiling PDF
-
-`compile_pdf` accepts any valid Typst source string — typically the output of
-`render_typst_string`, but also hand-written `.typ` content.
-
-```rust
-let pdf_bytes: Vec<u8> = engine.compile_pdf(&typ_src)?;
-std::fs::write("out.pdf", &pdf_bytes)?;
-```
-
-### Native compilation (default)
-
-Uses `typst-as-lib` with system font discovery via `typst-kit`. No external
-process is spawned — compilation happens in-process.
-
-```
-Typst source string
-       │
-  typst-as-lib
-  + typst-kit (system fonts)
-  + typst-pdf
-       │
-    PDF bytes
-```
-
-
-
----
-
-## 7. `render_to_file` convenience API
-
-Available on native targets only. The output format is selected by file extension.
-
-```rust
-use std::path::Path;
-use markplus_render::RenderEngine;
-
-let engine = RenderEngine::builder().build()?;
-
-// Write HTML
-engine.render_to_file(&asset, "default/article.html.jinja", Path::new("doc.html"))?;
-
-// Write Typst source
-engine.render_to_file(&asset, "default/article.typ.jinja",  Path::new("doc.typ"))?;
-
-// Render Typst then compile → PDF in one call
-engine.render_to_file(&asset, "default/article.typ.jinja",  Path::new("doc.pdf"))?;
-```
-
-| Extension | Action |
-|-----------|--------|
-| `.html`   | `render_html()` → write string |
-| `.typ`    | `render_typst_string()` → write string |
-| `.pdf`    | `render_typst_string()` → `compile_pdf()` → write bytes |
-
----
-
-## 8. Template system
-
-Templates use [Tera](https://keats.github.io/tera/) syntax (Jinja2-like).
-
-### Naming convention
-
-```
-templates/
-└── <theme>/
-    ├── <doctype>.html.jinja   — HTML output
-    └── <doctype>.typ.jinja    — Typst source output
-```
-
-Example: `templates/default/article.html.jinja`
-
-### Context shape
-
-Every template receives the same context object — see
-[`docs/template-context.md`](./template-context.md) for the full reference.
-
-```jinja2
-{# Access frontmatter #}
-{% if meta and meta.title %}{{ meta.title }}{% endif %}
-
-{# Render body nodes #}
-{% for node in body %}
-  {% if node.t == "heading" %}
-    <h{{ node.level }}>
-      {% for child in node.children %}{{ child.text | default(value="") }}{% endfor %}
-    </h{{ node.level }}>
-  {% elif node.t == "paragraph" %}
-    <p>...</p>
-  {% endif %}
-{% endfor %}
-```
-
-### Built-in templates
-
-| Template name | Description |
+| Builder method | Does |
 |---|---|
-| `default/article.html.jinja` | HTML article with TOC, meta header, all node types |
-| `default/article.typ.jinja`  | Typst article → PDF with numbered headings, A4 page |
+| `with_themes_dir(dir)` | Load every `<dir>/<name>/theme.toml` theme (native) |
+| `with_theme_bundle(bundle)` | Register a theme built in memory (also WASM) |
+| `with_theme_variable(key, value)` | Override a theme variable for every render |
+| `with_plugin(arc)` / `with_plugins(iter)` | Register render plugins (per engine; no global registry) |
+| `with_templates(dir)` | Directory for the template-name API (default `templates/`) |
+| `with_font_bytes(bytes)` | Extra font for PDF |
+| `with_remote_packages(true)` | Allow Typst `@preview` packages (off by default) |
+| `build()` / `build_with_templates(map)` | Build; `build` also loads `with_templates`' directory |
 
-### Creating a custom template
+With the curated themes and plugins:
 
-1. Create `templates/blog/post.html.jinja`
-2. Use the same `meta`, `toc`, `body` variables (see [context reference](./template-context.md))
-3. Load it at engine build time or place it in the templates directory
-4. Call `engine.render_html(&asset, "blog/post.html.jinja")`
-
----
-
-## 9. Custom filters reference
-
-These Tera filters are pre-registered on every engine instance.
-
-### `slugify`
-
-Convert a string to a URL-safe lowercase slug.
-
-```jinja2
-{{ meta.title | slugify }}
-{# "Hello, World! (2026)" → "hello-world-2026" #}
+```rust
+let builder = markplus_themes::register_default_themes(RenderEngine::builder());
+let engine = markplus_plugins::register_default_render_plugins(builder)
+    .build_with_templates(Default::default())?;
 ```
 
-### `date_fmt`
+## 2. Load an AST
 
-Format an ISO 8601 date string. Optional `format` argument accepts `%Y`, `%m`,
-`%d`, `%B` tokens.
-
-```jinja2
-{{ meta.date | date_fmt }}
-{# "2026-06-07" → "June 07, 2026" #}
-
-{{ meta.date | date_fmt(format="%Y-%m-%d") }}
-{# "2026-06-07" → "2026-06-07" #}
-
-{{ meta.date | date_fmt(format="%B %Y") }}
-{# "2026-06-07" → "June 2026" #}
+```rust
+let asset = SiteAsset::from_json_str(&json)?;     // or from_json_value(value)
 ```
 
-If the value is not a recognisable ISO date it is returned unchanged.
+The JSON is what `markplus_core` produces (`mpc core notes.md`). The schema
+major version must be 2.
 
-### `safe_html`
+## 3. Render
 
-Escape HTML special characters (`&`, `<`, `>`, `"`, `'`).
+| Call | Returns |
+|---|---|
+| `engine.render_html_with_theme(&asset, "paper")` | Full HTML page |
+| `engine.render_typst_with_theme(&asset, "simple")` | Full Typst source |
+| `engine.render_with_theme(&asset, Target::Html, name)` | Either, by target |
+| `engine.render_body(&asset, Target::Html)` | Just the body and plugin assets (`RenderedBody`), no page |
+| `engine.render_to_file_with_theme(&asset, name, path)` | Writes the page; target from the extension |
+| `engine.render_html(&asset, "blog/post.html.jinja")` | A named template from `with_templates` |
 
-```jinja2
-{{ node.raw | safe_html }}
-{# "<script>" → "&lt;script&gt;" #}
+## 4. PDF (`pdf` feature, native)
+
+```rust
+use markplus_render::PdfOptions;
+
+let pdf = engine.render_pdf_with_theme(&asset, "simple")?;
+
+// With images from a directory, and the warnings:
+let options = PdfOptions::default()
+    .with_image_root("project/")        // images may come from anywhere under here
+    .with_image_base("project/book/");  // relative paths start here
+let (pdf, warnings) = engine.render_pdf_with_options(&asset, "simple", &options)?;
 ```
 
-> **Note:** Tera's built-in `{{ value }}` auto-escapes in HTML mode when
-> `autoescape` is enabled. Use `safe_html` explicitly for attribute values or
-> raw blocks where you need guaranteed escaping.
+From Typst source you made yourself: `compile_pdf(src)`,
+`compile_pdf_with_warnings(src)`, `compile_pdf_with_options(src, &options)`,
+`compile_pdf_with_fonts(src, &fonts)`.
 
----
+- **Fonts:** the engine's fonts first, then the theme's `typst/fonts/`, then
+  system fonts. The `markplus-themes` crate embeds fonts so PDFs don't
+  depend on the host.
+- **Images:** only image files under the image root are read; anything else
+  (missing, remote, outside the root) becomes a placeholder plus a warning.
+  Without `PdfOptions`, every image is a placeholder.
 
-## 10. WebAssembly usage
+## 5. Adjust the AST before rendering
 
-### Building the wasm package
+`PostProcessPipeline` runs `PostProcessor`s over the asset, e.g.
+`ImagePathRewriter` to rewrite image paths for a deployment. Core-side
+changes (data, checks, splicing files) belong in a `markplus_core`
+`CorePlugin` instead.
+
+## 6. WebAssembly
 
 ```bash
-cd markplus-render
-wasm-pack build --target web --release --features wasm
-# Output: pkg/
+wasm-pack build --target web --release --no-default-features --features wasm
 ```
-
-### JavaScript / TypeScript API
 
 ```js
 import init, { MarkplusRenderWasm } from "./pkg/markplus_render.js";
 await init();
 
-// 1. Create renderer
 const renderer = new MarkplusRenderWasm();
+renderer.register_js_plugin("widget", "kbd", (node, children) => `<kbd>${children}</kbd>`);
 
-// 2. Render previews (fast, pure strings, no template)
-const asset = JSON.parse(markplusCore.parse_document_to_json(rawMarkdown));
-const htmlBody = renderer.render_html(asset);
-const typstBody = renderer.render_typst(asset);
-const mdBody = renderer.render_markdown(asset);
+const asset = JSON.parse(get_document_json(markdown));   // from markplus_core's wasm package
+const bodyHtml = renderer.render_asset_html(asset);
+const bodyTypst = renderer.render_asset_typst(asset);
 ```
 
-### Wasm API surface
-
-| Method | Description |
+| Method | Does |
 |---|---|
-| `new()` | Construct renderer |
-| `render_html(asset)` | Render HTML string for the AST |
-| `render_typst(asset)` | Render Typst source string for the AST |
-| `render_markdown(asset)` | Render Markdown source string for the AST |
+| `new MarkplusRenderWasm()` | A renderer with no plugins |
+| `register_js_plugin(kind, name, htmlFn, typstFn?)` | Add a JS plugin (`"directive"`, `"widget"` or `"fenced"`); `htmlFn(node, children)` returns a string |
+| `render_asset_html(asset)` / `render_asset_typst(asset)` | Body for a full `SiteAsset` |
+| `render_html(blocks)` / `render_typst(blocks)` | Body for a bare AST block array |
 
-*Note: Wasm does not embed templates or fonts. It provides the rendered strings which your frontend app can inject into its own templates.*
+The WASM build renders bodies only: no themes, page templates or PDF. Put
+the body into your own page.
 
----
+## 7. Feature flags
 
-## 11. Feature flags
-
-| Feature | Default | Notes |
+| Feature | Default | Adds |
 |---|---|---|
-| _(none)_ | ✓ | Native: HTML + Typst + PDF. No wasm exports. |
-| `wasm` | off | Adds `wasm-bindgen` exports for AST rendering. Requires `--target wasm32-unknown-unknown`. |
-
-### Cargo.toml examples
+| `pdf` | yes | Typst-to-PDF compilation (native only) |
+| `wasm` | no | `MarkplusRenderWasm` (use with `--no-default-features`) |
 
 ```toml
-# Native only (default)
-markplus_render = { path = "../markplus-render" }
-
-# Wasm build with PDF support
-markplus_render = { path = "../markplus-render", features = ["wasm"] }
+markplus_render = "0.2"                                                  # native, with PDF
+markplus_render = { version = "0.2", default-features = false }          # HTML + Typst only
+markplus_render = { version = "0.2", default-features = false, features = ["wasm"] }
 ```
 
-### wasm-pack build commands
+## 8. Errors
 
-```bash
-# HTML-only wasm (small bundle, no PDF)
-wasm-pack build --target web --release
-# Wasm build
-wasm-pack build --target web --release --features wasm
-```
+Every call returns `Result<_, RenderError>`:
 
----
-
-## 12. Error handling
-
-All render methods return `Result<_, RenderError>`.
-
-```rust
-use markplus_render::RenderError;
-
-match engine.render_html(&asset, "default/article.html.jinja") {
-    Ok(html) => { /* use html */ }
-    Err(RenderError::TemplateRender(msg)) => eprintln!("template error: {msg}"),
-    Err(RenderError::TypstCompile(msg))   => eprintln!("typst compile error: {msg}"),
-    Err(RenderError::Io(msg))             => eprintln!("io error: {msg}"),
-    Err(RenderError::InvalidContext(msg)) => eprintln!("context error: {msg}"),
-}
-```
-
-| Variant | Cause |
+| Variant | Means |
 |---|---|
-| `TemplateRender` | Template not found, invalid template syntax, missing required variable |
-| `TypstCompile` | Typst source has syntax errors or produces no pages |
-| `Io` | File write failed (native only, from `render_to_file`) |
-| `InvalidContext` | JSON serialization of the AST context failed (should not occur with valid `SiteAsset`) |
-
----
-
-## 13. End-to-end pipeline
-
-### Native deploy pass
-
-```
-.md file
-  │
-  ├─ markplus_core::parse_document()
-  │        │
-  │    SiteAsset
-  │        │
-  │        ├── render_html()         → note.html
-  │        ├── render_typst_string() → note.typ
-  │        └── compile_pdf()         → note.pdf
-  │
-  └─ strip_frontmatter()             → note.body.md  (for AI tools)
-```
-
-### Wasm live preview
-
-```
-User types Markdown
-       │
-markplus_core (wasm) → parse_document_to_json()
-       │
-   SiteAsset (JSON)
-       │
-markplus_render (wasm) → render_html()
-       │                 render_typst()
-       ▼
-   Preview pane / API
-```
-
-### CLI integration
-
-```bash
-# Step 1: parse
-mpc note.md > note.json
-
-# Step 2: render HTML (using a separate CLI tool or script that calls markplus_render)
-render-cli --input note.json --template default/article.html.jinja --output note.html
-
-# Step 3: render PDF
-render-cli --input note.json --template default/article.typ.jinja --output note.pdf
-# (render-cli calls compile_pdf() internally)
-```
-
-See [`examples/render_doc.rs`](../examples/render_doc.rs) for a working
-end-to-end example that reads a `.md` file and writes `.html`, `.typ`, and
-`.pdf` outputs.
+| `TemplateRender` | A template failed to load or render (the message names the theme and file) |
+| `TypstCompile` | Typst source did not compile to PDF |
+| `Io` | Reading or writing a file failed |
+| `InvalidContext` | Bad input: AST JSON, `theme.toml`, an unknown theme, a theme lacking the target |

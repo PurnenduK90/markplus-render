@@ -10,6 +10,8 @@ Consumes a standalone AST `v2.0` [`SiteAsset`](src/asset.rs) (wire format define
 | **Typst source** | AST `v2.0` → MiniJinja `*.typ.jinja` template (or body markup) → `.typ` string |
 | **PDF (native)** | Typst source → `typst-as-lib` (`pdf` feature) → `%PDF-` bytes |
 
+**Guides:** [usage](docs/usage.md) · [template context](docs/template-context.md) · [creating a theme](../markplus-themes/docs/creating-a-theme.md) · [creating a plugin](../markplus-plugins/docs/creating-a-plugin.md)
+
 ## Quick start
 
 ```rust
