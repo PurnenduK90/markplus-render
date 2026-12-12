@@ -472,6 +472,92 @@ mod pdf {
         );
     }
 
+    const SVG: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><rect width=\"40\" height=\"20\" fill=\"#c0ffee\"/></svg>";
+
+    fn placeholder_warnings(warnings: &[String]) -> usize {
+        warnings
+            .iter()
+            .filter(|w| w.contains("missing image replaced with placeholder"))
+            .count()
+    }
+
+    #[test]
+    fn images_load_from_the_image_root_only() {
+        use markplus_render::PdfOptions;
+
+        let outer = tempfile::tempdir().unwrap();
+        let root = outer.path().join("doc");
+        std::fs::create_dir_all(root.join("img")).unwrap();
+        std::fs::write(root.join("img/pic.svg"), SVG).unwrap();
+        std::fs::write(root.join("my pic.svg"), SVG).unwrap();
+        std::fs::write(root.join("notes.txt"), "secret").unwrap();
+        std::fs::write(outer.path().join("outside.svg"), SVG).unwrap();
+
+        let eng = engine_with(vec![]);
+        let with_root = PdfOptions::default().with_image_root(&root);
+        let src = "#image(\"img/pic.svg\")\n#image(\"my%20pic.svg\")";
+
+        let (pdf, warnings) = eng.compile_pdf_with_options(src, &with_root).unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+        assert_eq!(placeholder_warnings(&warnings), 0, "{warnings:?}");
+
+        // No root: placeholders, reported.
+        let (pdf_none, warnings) = eng.compile_pdf_with_warnings(src).unwrap();
+        assert_eq!(placeholder_warnings(&warnings), 2, "{warnings:?}");
+        assert_ne!(pdf, pdf_none);
+
+        // A missing root behaves like no root.
+        let gone = PdfOptions::default().with_image_root(outer.path().join("nope"));
+        let (_, warnings) = eng.compile_pdf_with_options(src, &gone).unwrap();
+        assert_eq!(placeholder_warnings(&warnings), 2, "{warnings:?}");
+
+        // Non-image files and paths outside the root are never read.
+        let (_, warnings) = eng
+            .compile_pdf_with_options("#image(\"notes.txt\", format: \"png\")", &with_root)
+            .unwrap();
+        assert_eq!(placeholder_warnings(&warnings), 1, "{warnings:?}");
+        match eng.compile_pdf_with_options("#image(\"../outside.svg\")", &with_root) {
+            Ok((_, warnings)) => assert_eq!(placeholder_warnings(&warnings), 1, "{warnings:?}"),
+            Err(e) => assert!(e.to_string().contains("outside"), "{e}"),
+        }
+
+        // A base inside the root: paths resolve from the base, `..` reaches
+        // the rest of the root but not beyond it.
+        let book = root.join("book");
+        std::fs::create_dir_all(&book).unwrap();
+        std::fs::write(book.join("cover.svg"), SVG).unwrap();
+        let based = with_root.clone().with_image_base(&book);
+        let (_, warnings) = eng
+            .compile_pdf_with_options("#image(\"cover.svg\")\n#image(\"../img/pic.svg\")", &based)
+            .unwrap();
+        assert_eq!(placeholder_warnings(&warnings), 0, "{warnings:?}");
+        match eng.compile_pdf_with_options("#image(\"../../outside.svg\")", &based) {
+            Ok((_, warnings)) => assert_eq!(placeholder_warnings(&warnings), 1, "{warnings:?}"),
+            Err(e) => assert!(e.to_string().contains("outside"), "{e}"),
+        }
+        // A base outside the root falls back to the root.
+        let stray = with_root.clone().with_image_base(outer.path());
+        let (_, warnings) = eng.compile_pdf_with_options(src, &stray).unwrap();
+        assert_eq!(placeholder_warnings(&warnings), 0, "{warnings:?}");
+
+        // End to end: a Markdown image through a theme.
+        let asset = SiteAsset::new(
+            None,
+            vec![json!({"t": "paragraph", "children": [
+                {"t": "image", "src": "img/pic.svg", "children": [{"t": "text", "text": "pic"}]}
+            ]})],
+        );
+        let (pdf, warnings) = eng
+            .render_pdf_with_options(&asset, "default", &with_root)
+            .unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+        assert_eq!(placeholder_warnings(&warnings), 0, "{warnings:?}");
+        let (_, warnings) = eng
+            .render_pdf_with_options(&asset, "default", &PdfOptions::default())
+            .unwrap();
+        assert_eq!(placeholder_warnings(&warnings), 1, "{warnings:?}");
+    }
+
     #[test]
     fn invalid_font_bytes_are_errors() {
         let err = RenderEngine::builder()

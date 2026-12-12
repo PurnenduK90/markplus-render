@@ -1,58 +1,58 @@
 # Known spec-conformance failures. Format: <suite>:<number> <reason> -- <note>
 # Reasons: bug | markplus-deviation | not-implemented | renderer | untriaged
 # Regenerate with MARKPLUS_SPEC_BLESS=1 (keeps reasons/notes of entries that still fail).
-commonmark:10 renderer -- headings get automatic ids
-commonmark:59 renderer -- headings get automatic ids
-commonmark:62 renderer -- headings get automatic ids
-commonmark:66 renderer -- headings get automatic ids
-commonmark:67 renderer -- headings get automatic ids
-commonmark:68 renderer -- headings get automatic ids
-commonmark:71 renderer -- headings get automatic ids
-commonmark:72 renderer -- headings get automatic ids
-commonmark:73 renderer -- headings get automatic ids
-commonmark:74 renderer -- headings get automatic ids
-commonmark:75 renderer -- headings get automatic ids
-commonmark:76 renderer -- headings get automatic ids
-commonmark:77 renderer -- headings get automatic ids
-commonmark:78 renderer -- headings get automatic ids
-commonmark:80 renderer -- headings get automatic ids
-commonmark:81 renderer -- headings get automatic ids
-commonmark:82 renderer -- headings get automatic ids
-commonmark:83 renderer -- headings get automatic ids
-commonmark:84 renderer -- headings get automatic ids
-commonmark:86 renderer -- headings get automatic ids
-commonmark:89 renderer -- headings get automatic ids
-commonmark:90 renderer -- headings get automatic ids
-commonmark:91 renderer -- headings get automatic ids
-commonmark:95 renderer -- headings get automatic ids
-commonmark:96 renderer -- headings get automatic ids
-commonmark:102 renderer -- headings get automatic ids
-commonmark:103 renderer -- headings get automatic ids
-commonmark:115 renderer -- headings get automatic ids
-commonmark:118 markplus-deviation -- AST (core ledger): fenced/indented `raw` trims trailing whitespace (PARSING_SPEC 4.3)
-commonmark:129 markplus-deviation -- AST (core ledger): fenced `raw` trims trailing blank lines (PARSING_SPEC 4.3)
-commonmark:141 renderer -- headings get automatic ids
-commonmark:143 renderer -- fence attributes emitted as data-*
-commonmark:214 renderer -- headings get automatic ids
-commonmark:215 renderer -- headings get automatic ids
-commonmark:227 renderer -- headings get automatic ids
-commonmark:228 renderer -- headings get automatic ids
-commonmark:229 renderer -- headings get automatic ids
-commonmark:230 renderer -- headings get automatic ids
-commonmark:232 renderer -- headings get automatic ids
-commonmark:300 renderer -- headings get automatic ids
-commonmark:318 markplus-deviation -- AST (core ledger): fenced `raw` trims trailing blank lines (PARSING_SPEC 4.3)
-commonmark:548 markplus-deviation -- AST (core ledger): `[[…]]` is a wikilink in Compat mode (PARSING_SPEC 5)
-commonmark:559 markplus-deviation -- AST (core ledger): `[[…]]` is a wikilink in Compat mode, before reference links (PARSING_SPEC 5)
-commonmark:590 markplus-deviation -- AST (core ledger): `![[…]]` is a wikilink image in Compat mode (PARSING_SPEC 5)
-commonmark:608 markplus-deviation -- AST (core ledger): GFM extended autolinks are on (the example expects plain CommonMark)
-commonmark:611 markplus-deviation -- AST (core ledger): GFM extended autolinks are on (the example expects plain CommonMark)
-commonmark:612 markplus-deviation -- AST (core ledger): GFM extended autolinks are on (the example expects plain CommonMark)
-commonmark:646 renderer -- headings get automatic ids
-commonmark:647 renderer -- headings get automatic ids
-gfm:279 renderer -- task checkbox has a class
-gfm:280 renderer -- task checkbox has a class
-gfm:652 not-implemented -- GFM tagfilter (disallowed raw HTML tags) not implemented
+markdown:10 renderer -- headings get automatic ids
+markdown:59 renderer -- headings get automatic ids
+markdown:62 renderer -- headings get automatic ids
+markdown:66 renderer -- headings get automatic ids
+markdown:67 renderer -- headings get automatic ids
+markdown:68 renderer -- headings get automatic ids
+markdown:71 renderer -- headings get automatic ids
+markdown:72 renderer -- headings get automatic ids
+markdown:73 renderer -- headings get automatic ids
+markdown:74 renderer -- headings get automatic ids
+markdown:75 renderer -- headings get automatic ids
+markdown:76 renderer -- headings get automatic ids
+markdown:77 renderer -- headings get automatic ids
+markdown:78 renderer -- headings get automatic ids
+markdown:80 renderer -- headings get automatic ids
+markdown:81 renderer -- headings get automatic ids
+markdown:82 renderer -- headings get automatic ids
+markdown:83 renderer -- headings get automatic ids
+markdown:84 renderer -- headings get automatic ids
+markdown:86 renderer -- headings get automatic ids
+markdown:89 renderer -- headings get automatic ids
+markdown:90 renderer -- headings get automatic ids
+markdown:91 renderer -- headings get automatic ids
+markdown:95 renderer -- headings get automatic ids
+markdown:96 renderer -- headings get automatic ids
+markdown:102 renderer -- headings get automatic ids
+markdown:103 renderer -- headings get automatic ids
+markdown:115 renderer -- headings get automatic ids
+markdown:118 markplus-deviation -- AST (core ledger): fenced/indented `raw` trims trailing whitespace (PARSING_SPEC 4.3)
+markdown:129 markplus-deviation -- AST (core ledger): fenced `raw` trims trailing blank lines (PARSING_SPEC 4.3)
+markdown:141 renderer -- headings get automatic ids
+markdown:143 renderer -- fence attributes emitted as data-*
+markdown:214 renderer -- headings get automatic ids
+markdown:215 renderer -- headings get automatic ids
+markdown:227 renderer -- headings get automatic ids
+markdown:228 renderer -- headings get automatic ids
+markdown:229 renderer -- headings get automatic ids
+markdown:230 renderer -- headings get automatic ids
+markdown:232 renderer -- headings get automatic ids
+markdown:300 renderer -- headings get automatic ids
+markdown:318 markplus-deviation -- AST (core ledger): fenced `raw` trims trailing blank lines (PARSING_SPEC 4.3)
+markdown:548 markplus-deviation -- AST (core ledger): `[[…]]` is a wikilink in Compat mode (PARSING_SPEC 5)
+markdown:559 markplus-deviation -- AST (core ledger): `[[…]]` is a wikilink in Compat mode, before reference links (PARSING_SPEC 5)
+markdown:590 markplus-deviation -- AST (core ledger): `![[…]]` is a wikilink image in Compat mode (PARSING_SPEC 5)
+markdown:608 markplus-deviation -- AST (core ledger): extended autolinks are on (the example expects plain CommonMark)
+markdown:611 markplus-deviation -- AST (core ledger): extended autolinks are on (the example expects plain CommonMark)
+markdown:612 markplus-deviation -- AST (core ledger): extended autolinks are on (the example expects plain CommonMark)
+markdown:646 renderer -- headings get automatic ids
+markdown:647 renderer -- headings get automatic ids
+extensions:9 renderer -- task checkbox has a class
+extensions:10 renderer -- task checkbox has a class
+extensions:24 not-implemented -- tag filtering (disallowed raw HTML tags) not implemented
 deflist:22 renderer -- headings get automatic ids
 deflist:23 renderer -- headings get automatic ids
 deflist:24 renderer -- headings get automatic ids
@@ -72,7 +72,7 @@ footnotes:12 renderer -- footnote markup differs (label text, ids, defs in place
 footnotes:13 renderer -- footnote markup differs (label text, ids, defs in place)
 footnotes:14 renderer -- footnote markup differs (label text, ids, defs in place)
 footnotes:15 renderer -- footnote markup differs (label text, ids, defs in place)
-footnotes:16 renderer -- footnote markup differs (label text, ids, defs in place); AST (core ledger): GFM extended autolinks are on
+footnotes:16 renderer -- footnote markup differs (label text, ids, defs in place); AST (core ledger): extended autolinks are on
 footnotes:17 renderer -- footnote markup differs (label text, ids, defs in place)
 footnotes:18 renderer -- footnote markup differs (label text, ids, defs in place)
 footnotes:19 renderer -- footnote markup differs (label text, ids, defs in place)
@@ -125,10 +125,11 @@ tables:1 renderer -- headings get automatic ids
 tables:13 renderer -- headings get automatic ids
 strikethrough:6 markplus-deviation -- AST (core ledger): single `~x~` is subscript, not strikethrough (PARSING_SPEC 5)
 strikethrough:7 markplus-deviation -- AST (core ledger): single `~x~` is subscript, not strikethrough (PARSING_SPEC 5)
+strikethrough:8 markplus-deviation -- AST (core ledger): single `~x~` is subscript, also inside a word (PARSING_SPEC 5)
 strikethrough:9 markplus-deviation -- AST (core ledger): single `~x~` is subscript, not strikethrough (PARSING_SPEC 5)
 strikethrough:15 markplus-deviation -- AST (core ledger): single `~x~` is subscript, not strikethrough (PARSING_SPEC 5)
 strikethrough:16 markplus-deviation -- AST (core ledger): single `~x~` is subscript, not strikethrough (PARSING_SPEC 5)
-wikilinks:5 markplus-deviation -- AST (core ledger): GFM extended autolinks are on (a bare URL in text becomes a link)
+wikilinks:5 markplus-deviation -- AST (core ledger): extended autolinks are on (a bare URL in text becomes a link)
 alerts:2 renderer -- alert markup: class="<kind>"
 alerts:3 renderer -- alert markup: class="<kind>"
 alerts:4 renderer -- alert markup: class="<kind>"

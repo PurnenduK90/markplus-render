@@ -125,6 +125,30 @@ theme's `typst/fonts/` (or the `fonts` passed to
 `compile_pdf` / `compile_pdf_with_warnings` use engine and system fonts.
 Remote Typst packages stay disabled unless `with_remote_packages(true)`.
 
+Images in PDFs are read from an image directory, usually the document's:
+
+```rust
+use markplus_render::PdfOptions;
+
+let options = PdfOptions::default().with_image_root("docs/");
+let (pdf, warnings) = engine.render_pdf_with_options(&asset, "simple", &options)?;
+// or engine.compile_pdf_with_options(&typst_src, &options)
+
+// Project root, document in a subfolder: `fig.png` is `book/fig.png`,
+// `../shared/p.png` is `shared/p.png`.
+let options = PdfOptions::default()
+    .with_image_root("project/")
+    .with_image_base("project/book/");
+```
+
+Only image files (`png`, `jpg`/`jpeg`, `gif`, `webp`, `svg`) under the root
+are read; paths are canonicalised, so `..` and symlinks cannot leave it. A
+base outside the root is ignored (paths resolve from the root).
+Without a root, or for a missing, remote or refused image, a 1×1
+placeholder is used and a `missing image replaced with placeholder: …`
+warning returned. `render_pdf_with_theme` and `compile_pdf` have no image
+root.
+
 ## Plugins
 
 A render plugin renders its own AST nodes on top of the built-in renderers. Plugins are registered **per engine**: two engines never share plugins, and there is no global registry.
@@ -181,7 +205,7 @@ let page = engine.render_html(&asset, "default/article.html.jinja")?; // `assets
 - **Typst & PDF compilation hardening:**
   - Remote `@preview` / `@local` Typst package fetching is **disabled by default** (`RenderEngineBuilder::with_remote_packages(false)`).
   - Typst math expressions go through a bounded LaTeX-to-Typst translator with balanced-delimiter checks and `#raw(...)` fallback so untrusted math cannot break out of `$ ... $` or execute Typst code.
-  - Missing local/remote images compile safely via in-memory placeholders and report warnings via `compile_pdf_with_warnings`.
+  - PDF images are read only from `PdfOptions::image_root` (image extensions only, canonicalised, never outside the root); missing, remote or refused images compile with in-memory placeholders and are reported as warnings (`compile_pdf_with_warnings`, `*_with_options`).
 
 ## HTML & Typst Rendering Conventions
 

@@ -19,6 +19,15 @@
 //! compilation (a theme's `typst/fonts/`, or `compile_pdf_with_fonts`), then
 //! system fonts as a fallback. Remote Typst packages stay disabled unless
 //! `with_remote_packages(true)`.
+//!
+//! Images: with [`PdfOptions::image_root`], `#image("pic.png")` reads
+//! `<base>/pic.png`, where the base is [`PdfOptions::image_base`] (default:
+//! the root). Only image files are read, and never outside the root (`..`
+//! and symlinks included), so with a project root and a document in
+//! `book/`, `../shared/p.png` works. Without a root, or for a missing or
+//! refused file, a 1×1 placeholder is used and a warning returned.
+
+use std::path::PathBuf;
 
 use typst::foundations::Bytes;
 use typst::text::Font;
@@ -38,6 +47,54 @@ pub(crate) fn parse_fonts(bytes: &[u8]) -> Result<Vec<Font>, RenderError> {
     Ok(fonts)
 }
 
+/// Per-compilation PDF settings.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PdfOptions {
+    /// Sandbox for images: only image files under this directory are read.
+    /// `None`: no file access, every image is a placeholder.
+    pub image_root: Option<PathBuf>,
+    /// Directory that relative image paths resolve against (usually the
+    /// document's directory), inside `image_root`. `None`, or a directory
+    /// outside the root: the root itself.
+    pub image_base: Option<PathBuf>,
+}
+
+impl PdfOptions {
+    /// Read images from under `dir`.
+    pub fn with_image_root(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.image_root = Some(dir.into());
+        self
+    }
+
+    /// Resolve relative image paths against `dir` (inside the root).
+    pub fn with_image_base(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.image_base = Some(dir.into());
+        self
+    }
+
+    /// The canonical root and the main file's path inside it
+    /// (`book/main.typ` for a base `<root>/book`), so Typst resolves
+    /// relative image paths from the base and `..` up to the root.
+    fn layout(&self) -> (Option<PathBuf>, String) {
+        let Some(root) = self.image_root.as_ref().and_then(|r| r.canonicalize().ok()) else {
+            return (None, "main.typ".into());
+        };
+        let mut main = String::new();
+        if let Some(base) = self.image_base.as_ref().and_then(|b| b.canonicalize().ok())
+            && let Ok(rel) = base.strip_prefix(&root)
+        {
+            for c in rel.components() {
+                if let std::path::Component::Normal(s) = c {
+                    main.push_str(&s.to_string_lossy());
+                    main.push('/');
+                }
+            }
+        }
+        main.push_str("main.typ");
+        (Some(root), main)
+    }
+}
+
 impl RenderEngine {
     /// Compile Typst source to PDF bytes with the engine's and system fonts.
     pub fn compile_pdf(&self, typst_src: &str) -> Result<Vec<u8>, RenderError> {
@@ -51,7 +108,17 @@ impl RenderEngine {
         &self,
         typst_src: &str,
     ) -> Result<(Vec<u8>, Vec<String>), RenderError> {
-        self.compile_with(typst_src, &[])
+        self.compile_with(typst_src, &[], &PdfOptions::default())
+    }
+
+    /// [`compile_pdf_with_warnings`](Self::compile_pdf_with_warnings) with
+    /// [`PdfOptions`] (e.g. the image directory).
+    pub fn compile_pdf_with_options(
+        &self,
+        typst_src: &str,
+        options: &PdfOptions,
+    ) -> Result<(Vec<u8>, Vec<String>), RenderError> {
+        self.compile_with(typst_src, &[], options)
     }
 
     /// Compile Typst source to PDF bytes with extra `fonts` (TTF/OTF/TTC/OTC
@@ -65,7 +132,8 @@ impl RenderEngine {
         for bytes in fonts {
             parsed.extend(parse_fonts(bytes)?);
         }
-        self.compile_with(typst_src, &parsed).map(|(pdf, _)| pdf)
+        self.compile_with(typst_src, &parsed, &PdfOptions::default())
+            .map(|(pdf, _)| pdf)
     }
 
     /// Render `asset` with theme `theme_name`'s Typst page and compile it to
@@ -75,19 +143,32 @@ impl RenderEngine {
         asset: &SiteAsset,
         theme_name: &str,
     ) -> Result<Vec<u8>, RenderError> {
+        self.render_pdf_with_options(asset, theme_name, &PdfOptions::default())
+            .map(|(pdf, _)| pdf)
+    }
+
+    /// [`render_pdf_with_theme`](Self::render_pdf_with_theme) with
+    /// [`PdfOptions`], also returning Typst and placeholder-image warnings.
+    pub fn render_pdf_with_options(
+        &self,
+        asset: &SiteAsset,
+        theme_name: &str,
+        options: &PdfOptions,
+    ) -> Result<(Vec<u8>, Vec<String>), RenderError> {
         let src = self.render_typst_with_theme(asset, theme_name)?;
         let fonts = self
             .theme_fonts
             .get(theme_name)
             .map(Vec::as_slice)
             .unwrap_or_default();
-        self.compile_with(&src, fonts).map(|(pdf, _)| pdf)
+        self.compile_with(&src, fonts, options)
     }
 
     fn compile_with(
         &self,
         typst_src: &str,
         extra_fonts: &[Font],
+        options: &PdfOptions,
     ) -> Result<(Vec<u8>, Vec<String>), RenderError> {
         use std::sync::{Arc, Mutex};
         use typst::diag::Warned;
@@ -101,8 +182,14 @@ impl RenderEngine {
             .chain(extra_fonts)
             .chain(pdf_support::cached_system_fonts())
             .cloned();
+        // A root that does not exist: every image falls back, with a warning.
+        let (root, main) = options.layout();
         let mut builder = TypstEngine::builder()
-            .with_static_source_file_resolver([("main.typ", typst_src.to_string())])
+            .with_static_source_file_resolver([(main.as_str(), typst_src.to_string())]);
+        if let Some(root) = root {
+            builder = builder.add_file_resolver(pdf_support::ImageDirResolver { root });
+        }
+        let mut builder = builder
             .add_file_resolver(pdf_support::MissingImageFallbackResolver {
                 warnings: Arc::clone(&fallback_warnings),
             })
@@ -113,7 +200,7 @@ impl RenderEngine {
         }
 
         let engine = builder.build();
-        let warned: Warned<Result<PagedDocument, _>> = engine.compile("main.typ");
+        let warned: Warned<Result<PagedDocument, _>> = engine.compile(main.as_str());
 
         let mut warnings: Vec<String> = fallback_warnings
             .lock()
@@ -196,6 +283,74 @@ mod pdf_support {
         })
     }
 
+    /// Image file extensions [`ImageDirResolver`] reads.
+    const IMAGE_EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "svg"];
+
+    /// Reads image files under `root` (canonical). Anything else (other
+    /// extensions, sources, packages, paths leaving the root) is left to the
+    /// next resolver.
+    pub(crate) struct ImageDirResolver {
+        pub(crate) root: std::path::PathBuf,
+    }
+
+    impl ImageDirResolver {
+        fn path(&self, id: FileId) -> Option<std::path::PathBuf> {
+            if id.package().is_some() {
+                return None;
+            }
+            let rel = id.vpath().as_rootless_path();
+            let ext = rel.extension()?.to_str()?.to_ascii_lowercase();
+            if !IMAGE_EXTENSIONS.contains(&ext.as_str()) {
+                return None;
+            }
+            let candidates = [rel.to_path_buf(), percent_decoded(rel)?];
+            candidates.into_iter().find_map(|rel| {
+                let path = self.root.join(rel).canonicalize().ok()?;
+                (path.starts_with(&self.root) && path.is_file()).then_some(path)
+            })
+        }
+    }
+
+    /// `rel` with `%XX` escapes decoded (Markdown `my%20pic.png`); `rel`
+    /// itself if it has none or they are not valid UTF-8.
+    fn percent_decoded(rel: &std::path::Path) -> Option<std::path::PathBuf> {
+        let s = rel.to_str()?;
+        let bytes = s.as_bytes();
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut i = 0;
+        while i < bytes.len() {
+            let hex = |b: u8| (b as char).to_digit(16);
+            if bytes[i] == b'%'
+                && let (Some(h), Some(l)) = (
+                    bytes.get(i + 1).copied().and_then(hex),
+                    bytes.get(i + 2).copied().and_then(hex),
+                )
+            {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+                continue;
+            }
+            out.push(bytes[i]);
+            i += 1;
+        }
+        Some(String::from_utf8(out).map_or_else(|_| rel.to_path_buf(), std::path::PathBuf::from))
+    }
+
+    impl FileResolver for ImageDirResolver {
+        fn resolve_binary(&self, id: FileId) -> FileResult<Cow<'_, Bytes>> {
+            let not_found = || FileError::NotFound(id.vpath().as_rootless_path().to_path_buf());
+            let path = self.path(id).ok_or_else(not_found)?;
+            let data = std::fs::read(&path).map_err(|_| not_found())?;
+            Ok(Cow::Owned(Bytes::new(data)))
+        }
+
+        fn resolve_source(&self, id: FileId) -> FileResult<Cow<'_, Source>> {
+            Err(FileError::NotFound(
+                id.vpath().as_rootless_path().to_path_buf(),
+            ))
+        }
+    }
+
     pub(crate) struct MissingImageFallbackResolver {
         pub(crate) warnings: Arc<Mutex<Vec<String>>>,
     }
@@ -236,6 +391,20 @@ mod pdf_support {
             Err(FileError::NotFound(
                 id.vpath().as_rootless_path().to_path_buf(),
             ))
+        }
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::path::Path;
+
+        #[test]
+        fn percent_escapes_decode() {
+            let d = |s: &str| percent_decoded(Path::new(s)).unwrap();
+            assert_eq!(d("my%20pic.png"), Path::new("my pic.png"));
+            assert_eq!(d("a%2"), Path::new("a%2"));
+            assert_eq!(d("%zz.png"), Path::new("%zz.png"));
+            assert_eq!(d("%FF.png"), Path::new("%FF.png"), "invalid UTF-8 kept");
         }
     }
 }

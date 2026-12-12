@@ -34,6 +34,8 @@ pub mod filters;
 mod page;
 #[cfg(all(feature = "pdf", not(target_arch = "wasm32")))]
 mod pdf;
+#[cfg(all(feature = "pdf", not(target_arch = "wasm32")))]
+pub use pdf::PdfOptions;
 pub mod plugin;
 pub mod postprocess;
 pub mod render;
