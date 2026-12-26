@@ -15,16 +15,34 @@
 use serde_json::Value;
 
 use crate::blocks::RenderBlock;
+use crate::filters::escape_html;
 use crate::plugin::RenderState;
+
+/// HTML written in a document, as visible text. MarkPlus does not support raw
+/// HTML, so it is never emitted as markup. A comment gives an empty string.
+pub(crate) fn raw_html_as_text(html: &str) -> String {
+    let html = html.trim();
+    let is_comment = html
+        .strip_prefix("<!--")
+        .and_then(|rest| rest.find("-->").map(|end| end + 3 == rest.len()))
+        .unwrap_or(false);
+    if is_comment {
+        String::new()
+    } else {
+        escape_html(html)
+    }
+}
 
 pub struct HtmlBlockRenderer;
 
 impl RenderBlock for HtmlBlockRenderer {
     fn render_html(node: &Value, _st: &mut RenderState, out: &mut String) {
         let html = node.get("html").and_then(Value::as_str).unwrap_or("");
-        out.push_str(html);
-        if !html.is_empty() && !html.ends_with('\n') {
-            out.push('\n');
+        let text = raw_html_as_text(html);
+        if !text.is_empty() {
+            out.push_str("<p>");
+            out.push_str(&text);
+            out.push_str("</p>\n");
         }
     }
 

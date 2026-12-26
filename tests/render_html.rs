@@ -93,7 +93,51 @@ fn html_paragraph_inline_formatting_and_code_span() {
     assert!(out.contains("<sup>2</sup>"), "{out}");
     assert!(out.contains("<sub>2</sub>"), "{out}");
     assert!(out.contains("<code>let x = 1;</code>"), "{out}");
-    assert!(out.contains("<br>\n<span class=\"raw\">ok</span>"), "{out}");
+    assert!(!out.contains("<span class=\"raw\">"), "{out}");
+}
+
+#[test]
+fn html_in_documents_is_shown_as_text() {
+    // The page template has markup of its own, so look only inside the article.
+    fn article(page: &str) -> &str {
+        let start = page.find("<article").expect("article");
+        let body = start + page[start..].find('>').expect("tag end") + 1;
+        &page[body..page.rfind("</article>").expect("article end")]
+    }
+    let cases = [
+        "<script>alert(1)</script>",
+        "<ScRiPt src=//evil.example/x.js>",
+        "<img src=x onerror=alert(1)>",
+        "<svg/onload=alert(1)>",
+        "<iframe src=\"javascript:alert(1)\"></iframe>",
+        "<a href=\"javascript:alert(1)\">",
+        "<!-- a --><script>alert(1)</script><!-- b -->",
+        "<!-- unclosed <script>",
+        "<style>body{display:none}</style>",
+        "<b>",
+    ];
+    for html in cases {
+        for (label, out) in [
+            (
+                "block",
+                render_ast(vec![json!({ "t": "html_block", "html": html })]),
+            ),
+            (
+                "inline",
+                render_ast(vec![json!({ "t": "paragraph", "children": [
+                    { "t": "raw_html", "html": html }
+                ] })]),
+            ),
+        ] {
+            let rest = article(&out).replace("<p>", "").replace("</p>", "");
+            assert!(!rest.contains('<'), "{label} {html}: {out}");
+            assert!(rest.contains("&lt;"), "{label} {html}: {out}");
+        }
+    }
+    let out = render_ast(vec![
+        json!({ "t": "html_block", "html": "<!-- note -->\n" }),
+    ]);
+    assert_eq!(article(&out).trim(), "");
 }
 
 #[test]
@@ -335,7 +379,7 @@ fn html_lists_tasks_definition_list_html_block_and_footnotes() {
         out.contains("<dl>\n<dt>AST</dt>\n<dd>Abstract Syntax Tree</dd>\n</dl>"),
         "{out}"
     );
-    assert!(out.contains("<section><p>Custom</p></section>"), "{out}");
+    assert!(out.contains("&lt;section&gt;"), "{out}");
     assert!(out.contains("href=\"#fn-n1\""), "{out}");
     assert!(out.contains("id=\"fn-n1\""), "{out}");
 }

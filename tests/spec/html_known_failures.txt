@@ -2,6 +2,8 @@
 # Reasons: bug | markplus-deviation | not-implemented | renderer | untriaged
 # Regenerate with MARKPLUS_SPEC_BLESS=1 (keeps reasons/notes of entries that still fail).
 markdown:10 renderer -- headings get automatic ids
+markdown:21 renderer -- raw HTML is not supported and is shown as text
+markdown:31 renderer -- raw HTML is not supported and is shown as text
 markdown:59 renderer -- headings get automatic ids
 markdown:62 renderer -- headings get automatic ids
 markdown:66 renderer -- headings get automatic ids
@@ -33,6 +35,51 @@ markdown:118 markplus-deviation -- AST (core ledger): fenced/indented `raw` trim
 markdown:129 markplus-deviation -- AST (core ledger): fenced `raw` trims trailing blank lines (PARSING_SPEC 4.3)
 markdown:141 renderer -- headings get automatic ids
 markdown:143 renderer -- fence attributes emitted as data-*
+markdown:148 renderer -- raw HTML is not supported and is shown as text
+markdown:149 renderer -- raw HTML is not supported and is shown as text
+markdown:150 renderer -- raw HTML is not supported and is shown as text
+markdown:151 renderer -- raw HTML is not supported and is shown as text
+markdown:152 renderer -- raw HTML is not supported and is shown as text
+markdown:153 renderer -- raw HTML is not supported and is shown as text
+markdown:154 renderer -- raw HTML is not supported and is shown as text
+markdown:155 renderer -- raw HTML is not supported and is shown as text
+markdown:156 renderer -- raw HTML is not supported and is shown as text
+markdown:157 renderer -- raw HTML is not supported and is shown as text
+markdown:158 renderer -- raw HTML is not supported and is shown as text
+markdown:159 renderer -- raw HTML is not supported and is shown as text
+markdown:160 renderer -- raw HTML is not supported and is shown as text
+markdown:161 renderer -- raw HTML is not supported and is shown as text
+markdown:162 renderer -- raw HTML is not supported and is shown as text
+markdown:163 renderer -- raw HTML is not supported and is shown as text
+markdown:164 renderer -- raw HTML is not supported and is shown as text
+markdown:165 renderer -- raw HTML is not supported and is shown as text
+markdown:166 renderer -- raw HTML is not supported and is shown as text
+markdown:167 renderer -- raw HTML is not supported and is shown as text
+markdown:168 renderer -- raw HTML is not supported and is shown as text
+markdown:169 renderer -- raw HTML is not supported and is shown as text
+markdown:170 renderer -- raw HTML is not supported and is shown as text
+markdown:171 renderer -- raw HTML is not supported and is shown as text
+markdown:172 renderer -- raw HTML is not supported and is shown as text
+markdown:173 renderer -- raw HTML is not supported and is shown as text
+markdown:174 renderer -- raw HTML is not supported and is shown as text
+markdown:175 renderer -- raw HTML is not supported and is shown as text
+markdown:176 renderer -- raw HTML is not supported and is shown as text
+markdown:177 renderer -- raw HTML is not supported and is shown as text
+markdown:178 renderer -- raw HTML is not supported and is shown as text
+markdown:179 renderer -- raw HTML is not supported and is shown as text
+markdown:180 renderer -- raw HTML is not supported and is shown as text
+markdown:181 renderer -- raw HTML is not supported and is shown as text
+markdown:182 renderer -- raw HTML is not supported and is shown as text
+markdown:183 renderer -- raw HTML is not supported and is shown as text
+markdown:184 renderer -- raw HTML is not supported and is shown as text
+markdown:185 renderer -- raw HTML is not supported and is shown as text
+markdown:186 renderer -- raw HTML is not supported and is shown as text
+markdown:187 renderer -- raw HTML is not supported and is shown as text
+markdown:188 renderer -- raw HTML is not supported and is shown as text
+markdown:189 renderer -- raw HTML is not supported and is shown as text
+markdown:190 renderer -- raw HTML is not supported and is shown as text
+markdown:191 renderer -- raw HTML is not supported and is shown as text
+markdown:201 renderer -- raw HTML is not supported and is shown as text
 markdown:214 renderer -- headings get automatic ids
 markdown:215 renderer -- headings get automatic ids
 markdown:227 renderer -- headings get automatic ids
@@ -41,13 +88,38 @@ markdown:229 renderer -- headings get automatic ids
 markdown:230 renderer -- headings get automatic ids
 markdown:232 renderer -- headings get automatic ids
 markdown:300 renderer -- headings get automatic ids
+markdown:308 renderer -- raw HTML is not supported and is shown as text
+markdown:309 renderer -- raw HTML is not supported and is shown as text
 markdown:318 markplus-deviation -- AST (core ledger): fenced `raw` trims trailing blank lines (PARSING_SPEC 4.3)
+markdown:344 renderer -- raw HTML is not supported and is shown as text
+markdown:475 renderer -- raw HTML is not supported and is shown as text
+markdown:476 renderer -- raw HTML is not supported and is shown as text
+markdown:477 renderer -- raw HTML is not supported and is shown as text
+markdown:491 renderer -- raw HTML is not supported and is shown as text
+markdown:494 renderer -- raw HTML is not supported and is shown as text
+markdown:524 renderer -- raw HTML is not supported and is shown as text
+markdown:536 renderer -- raw HTML is not supported and is shown as text
 markdown:548 markplus-deviation -- AST (core ledger): `[[…]]` is a wikilink in Compat mode (PARSING_SPEC 5)
 markdown:559 markplus-deviation -- AST (core ledger): `[[…]]` is a wikilink in Compat mode, before reference links (PARSING_SPEC 5)
 markdown:590 markplus-deviation -- AST (core ledger): `![[…]]` is a wikilink image in Compat mode (PARSING_SPEC 5)
 markdown:608 markplus-deviation -- AST (core ledger): extended autolinks are on (the example expects plain CommonMark)
 markdown:611 markplus-deviation -- AST (core ledger): extended autolinks are on (the example expects plain CommonMark)
 markdown:612 markplus-deviation -- AST (core ledger): extended autolinks are on (the example expects plain CommonMark)
+markdown:613 renderer -- raw HTML is not supported and is shown as text
+markdown:614 renderer -- raw HTML is not supported and is shown as text
+markdown:615 renderer -- raw HTML is not supported and is shown as text
+markdown:616 renderer -- raw HTML is not supported and is shown as text
+markdown:617 renderer -- raw HTML is not supported and is shown as text
+markdown:623 renderer -- raw HTML is not supported and is shown as text
+markdown:625 renderer -- raw HTML is not supported and is shown as text
+markdown:626 renderer -- raw HTML is not supported and is shown as text
+markdown:627 renderer -- raw HTML is not supported and is shown as text
+markdown:628 renderer -- raw HTML is not supported and is shown as text
+markdown:629 renderer -- raw HTML is not supported and is shown as text
+markdown:630 renderer -- raw HTML is not supported and is shown as text
+markdown:631 renderer -- raw HTML is not supported and is shown as text
+markdown:642 renderer -- raw HTML is not supported and is shown as text
+markdown:643 renderer -- raw HTML is not supported and is shown as text
 markdown:646 renderer -- headings get automatic ids
 markdown:647 renderer -- headings get automatic ids
 extensions:9 renderer -- task checkbox has a class
@@ -57,6 +129,8 @@ deflist:22 renderer -- headings get automatic ids
 deflist:23 renderer -- headings get automatic ids
 deflist:24 renderer -- headings get automatic ids
 deflist:25 renderer -- headings get automatic ids
+deflist:28 renderer -- raw HTML is not supported and is shown as text
+deflist:29 renderer -- raw HTML is not supported and is shown as text
 footnotes:1 renderer -- footnote markup differs (label text, ids, defs in place)
 footnotes:2 renderer -- footnote markup differs (label text, ids, defs in place)
 footnotes:3 renderer -- footnote markup differs (label text, ids, defs in place)

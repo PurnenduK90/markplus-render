@@ -190,7 +190,7 @@ pub(crate) fn render_html_inline(children: &[Value], st: &mut RenderState, out: 
             }
             "raw_html" => {
                 let html = child.get("html").and_then(Value::as_str).unwrap_or("");
-                out.push_str(html);
+                out.push_str(&super::html::raw_html_as_text(html));
             }
             "widget" => {
                 let name = child.get("name").and_then(Value::as_str).unwrap_or("");

@@ -283,7 +283,7 @@ fn plugins_and_inline_fallback_edges_render_to_html_and_typst() {
     assert!(html.contains("<span class=\"custom-badge\"><strong>NEW</strong></span>"));
     assert!(html.contains("<section class=\"custom-panel\"><p>Inner</p>"));
     assert!(html.contains("<figure class=\"diagram\">A->B</figure>"));
-    assert!(html.contains("<div>block</div>"));
+    assert!(html.contains("<p>&lt;div&gt;block&lt;/div&gt;</p>"));
     assert!(html.contains("fallback&lt;text&gt;"));
 
     assert!(typ.contains("#box[BADGE: #strong[NEW]]"));
