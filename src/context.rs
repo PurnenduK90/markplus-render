@@ -103,7 +103,13 @@ fn collect_headings(nodes: &[Value], tracker: &mut SlugTracker, out: &mut Vec<Va
 pub fn collect_text(children: &[Value]) -> String {
     let mut out = String::new();
     for child in children {
-        if let Some(t) = child.get("text").and_then(Value::as_str) {
+        // A line break separates words.
+        if matches!(child.get("t").and_then(Value::as_str), Some("hard_break"))
+            || (child.get("t").and_then(Value::as_str) == Some("widget")
+                && child.get("name").and_then(Value::as_str) == Some("br"))
+        {
+            out.push(' ');
+        } else if let Some(t) = child.get("text").and_then(Value::as_str) {
             out.push_str(t);
         } else if let Some(src) = child.get("src").and_then(Value::as_str)
             && child.get("t").and_then(Value::as_str) == Some("math_inline")
@@ -136,6 +142,19 @@ pub fn slugify_text(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn line_breaks_separate_words_in_heading_text() {
+        for br in [
+            json!({ "t": "hard_break" }),
+            json!({ "t": "widget", "name": "br", "attrs": {}, "children": [] }),
+        ] {
+            let h = json!({ "t": "heading", "level": 1, "children": [
+                { "t": "text", "text": "My" }, br, { "t": "text", "text": "Project" }
+            ]});
+            assert_eq!(heading_base_slug(&h), "my-project");
+        }
+    }
 
     #[test]
     fn slugify_handles_special_chars() {

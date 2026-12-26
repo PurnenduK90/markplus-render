@@ -305,3 +305,39 @@ fn invalid_typst_source_returns_typst_compile_error() {
     let err = eng.compile_pdf("= Unclosed #[bracket").unwrap_err();
     assert!(matches!(err, RenderError::TypstCompile(_)));
 }
+
+#[test]
+fn image_sizes_reach_typst() {
+    let eng = RenderEngine::builder()
+        .build_with_templates(HashMap::new())
+        .unwrap();
+    for (attrs, want) in [
+        (
+            json!({ "width": 200 }),
+            "#box(image(\"a.png\", width: 150pt))",
+        ),
+        (
+            json!({ "width": "50%", "height": 9 }),
+            "#box(image(\"a.png\", width: 50%))",
+        ),
+        (
+            json!({ "width": 1200 }),
+            "#box(image(\"a.png\", width: 100%))",
+        ),
+        (
+            json!({ "height": "2cm" }),
+            "#box(image(\"a.png\", height: 2cm))",
+        ),
+        (json!({ "width": "1pt)#x(" }), "#image(\"a.png\")"),
+        (json!({ "width": -5 }), "#image(\"a.png\")"),
+    ] {
+        let asset = SiteAsset::new(
+            None,
+            vec![json!({ "t": "paragraph", "children": [
+                { "t": "image", "src": "a.png", "attrs": attrs, "children": [] }
+            ]})],
+        );
+        let typ = eng.render_typst_body(&asset).unwrap();
+        assert_eq!(typ.trim(), want);
+    }
+}

@@ -306,16 +306,16 @@ fn render_typst_inline_single(child: &Value, st: &mut RenderState, out: &mut Str
                     escape_typst(caption)
                 )
                 .unwrap();
-            } else if alt.is_empty() {
-                write!(out, "#image(\"{}\")", escape_typst_string(src)).unwrap();
             } else {
-                write!(
-                    out,
-                    "#image(\"{}\", alt: \"{}\")",
-                    escape_typst_string(src),
-                    escape_typst_string(&alt)
-                )
-                .unwrap();
+                let mut args = format!("\"{}\"", escape_typst_string(src));
+                if !alt.is_empty() {
+                    write!(args, ", alt: \"{}\"", escape_typst_string(&alt)).unwrap();
+                }
+                match typst_image_size(child) {
+                    // In a box, a sized image stays in the line of text.
+                    Some(size) => write!(out, "#box(image({args}, {size}))").unwrap(),
+                    None => write!(out, "#image({args})").unwrap(),
+                }
             }
             if let Some(id) = child
                 .get("id")
@@ -395,4 +395,36 @@ pub fn collect_text(children: &[Value]) -> String {
 
 pub fn slugify_text(s: &str) -> String {
     crate::context::slugify_text(s)
+}
+
+/// The `width` (else `height`) attribute of an image as a Typst argument.
+fn typst_image_size(node: &Value) -> Option<String> {
+    let length = |key: &str| -> Option<(f64, &'static str)> {
+        let v = node.get("attrs")?.get(key)?;
+        let s = match v {
+            Value::Number(n) => n.to_string(),
+            Value::String(s) => s.trim().to_ascii_lowercase(),
+            _ => return None,
+        };
+        let digits = s.trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%');
+        let n: f64 = digits.parse().ok().filter(|n| *n > 0.0 && *n < 10_000.0)?;
+        // CSS pixels are 1/96 inch, points 1/72.
+        Some(match &s[digits.len()..] {
+            "" | "px" => (n * 0.75, "pt"),
+            "%" => (n, "%"),
+            "pt" => (n, "pt"),
+            "cm" => (n, "cm"),
+            "mm" => (n, "mm"),
+            "in" => (n, "in"),
+            "em" => (n, "em"),
+            _ => return None,
+        })
+    };
+    match (length("width"), length("height")) {
+        // Wider than the text of a page: fill it instead of overflowing.
+        (Some((n, "pt")), _) if n > 450.0 => Some("width: 100%".to_string()),
+        (Some((n, unit)), _) => Some(format!("width: {n}{unit}")),
+        (None, Some((n, unit))) if unit != "%" => Some(format!("height: {n}{unit}")),
+        _ => None,
+    }
 }
