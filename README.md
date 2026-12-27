@@ -128,8 +128,10 @@ using the `default` theme's variables and assets. The bundled
 With the `pdf` feature (native only), Typst is compiled in-process. Fonts are
 looked up in this order: engine fonts (`with_font_bytes(Vec<u8>)`), then the
 theme's `typst/fonts/` (or the `fonts` passed to
-`compile_pdf_with_fonts(src, &fonts)`), then system fonts as a fallback.
-`compile_pdf` / `compile_pdf_with_warnings` use engine and system fonts.
+`compile_pdf_with_fonts(src, &fonts)`), then system fonts, then the embedded
+ones (`pdf-fonts` feature). `compile_pdf` / `compile_pdf_with_warnings` have no
+theme, so they skip the second step. Without `pdf-fonts`, math needs a math
+font on the system or in the engine.
 Remote Typst packages stay disabled unless `with_remote_packages(true)`.
 
 Images in PDFs are read from an image directory, usually the document's:

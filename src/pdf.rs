@@ -181,6 +181,7 @@ impl RenderEngine {
             .iter()
             .chain(extra_fonts)
             .chain(pdf_support::cached_system_fonts())
+            .chain(pdf_support::embedded_fonts())
             .cloned();
         // A root that does not exist: every image falls back, with a warning.
         let (root, main) = options.layout();
@@ -269,6 +270,23 @@ mod pdf_support {
 
     const PLACEHOLDER_SVG: &[u8] =
         br#"<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>"#;
+
+    /// The `pdf-fonts`, after all others. Without them, math would stop the
+    /// PDF on a system that has no math font.
+    pub(super) fn embedded_fonts() -> &'static [Font] {
+        #[cfg(feature = "pdf-fonts")]
+        {
+            static FONTS: OnceLock<Vec<Font>> = OnceLock::new();
+            FONTS.get_or_init(|| {
+                crate::themes::default_fallback_fonts()
+                    .iter()
+                    .flat_map(|data| Font::iter(Bytes::new(*data)))
+                    .collect()
+            })
+        }
+        #[cfg(not(feature = "pdf-fonts"))]
+        &[]
+    }
 
     pub(crate) fn cached_system_fonts() -> &'static [Font] {
         static FONTS: OnceLock<Vec<Font>> = OnceLock::new();
