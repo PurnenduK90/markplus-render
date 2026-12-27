@@ -8,7 +8,7 @@ docs:
 - [template-context.md](template-context.md): what page templates receive;
 - [themes.md](themes.md): the built-in themes and their variables;
 - [creating-a-theme.md](https://github.com/PurnenduK90/markplus-themes/blob/main/docs/creating-a-theme.md);
-- [creating-a-plugin.md](https://github.com/PurnenduK90/markplus-plugins/blob/main/docs/creating-a-plugin.md).
+- [creating-a-plugin.md](https://github.com/PurnenduK90/markplus-oss/blob/main/docs/creating-a-plugin.md).
 
 If you don't need control over each step, the `markplus` crate's `Pipeline`
 does parsing, plugins, themes and rendering in one call.
@@ -44,11 +44,11 @@ The minimal `default` theme is always there. Common builder options:
 | `with_remote_packages(true)` | Allow Typst `@preview` packages (off by default) |
 | `build()` / `build_with_templates(map)` | Build; `build` also loads `with_templates`' directory |
 
-With the built-in themes and the everyday plugins:
+With the built-in themes, and the everyday plugins from the `markplus` crate:
 
 ```rust
 let builder = markplus_render::themes::register_default_themes(RenderEngine::builder());
-let engine = markplus_plugins::register_default_render_plugins(builder)
+let engine = markplus::plugins::register_default_render_plugins(builder)
     .build_with_templates(Default::default())?;
 ```
 

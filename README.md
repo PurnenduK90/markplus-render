@@ -10,7 +10,7 @@ Consumes a standalone AST `v2.0` [`SiteAsset`](https://github.com/PurnenduK90/ma
 | **Typst source** | AST `v2.0` → MiniJinja `*.typ.jinja` template (or body markup) → `.typ` string |
 | **PDF (native)** | Typst source → `typst-as-lib` (`pdf` feature) → `%PDF-` bytes |
 
-**Guides:** [usage](https://github.com/PurnenduK90/markplus-render/blob/main/docs/usage.md) · [template context](https://github.com/PurnenduK90/markplus-render/blob/main/docs/template-context.md) · [built-in themes](https://github.com/PurnenduK90/markplus-render/blob/main/docs/themes.md) · [creating a theme](https://github.com/PurnenduK90/markplus-themes/blob/main/docs/creating-a-theme.md) · [creating a plugin](https://github.com/PurnenduK90/markplus-plugins/blob/main/docs/creating-a-plugin.md)
+**Guides:** [usage](https://github.com/PurnenduK90/markplus-render/blob/main/docs/usage.md) · [template context](https://github.com/PurnenduK90/markplus-render/blob/main/docs/template-context.md) · [built-in themes](https://github.com/PurnenduK90/markplus-render/blob/main/docs/themes.md) · [creating a theme](https://github.com/PurnenduK90/markplus-themes/blob/main/docs/creating-a-theme.md) · [creating a plugin](https://github.com/PurnenduK90/markplus-oss/blob/main/docs/creating-a-plugin.md)
 
 ## Quick start
 
