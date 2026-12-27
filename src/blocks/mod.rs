@@ -29,6 +29,7 @@ pub mod html;
 pub mod inline;
 pub mod list;
 pub mod math;
+mod mathml;
 pub mod paragraph;
 pub mod table;
 

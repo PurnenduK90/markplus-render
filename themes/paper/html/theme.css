@@ -118,7 +118,7 @@ th, td { padding: 0.45em 0.75em; text-align: left; border-bottom: 1px solid var(
 thead th { border-bottom: 2px solid var(--mp-text-color, #1d1d1f); font-weight: 700; }
 
 /* Math and footnotes */
-.math-block { text-align: center; margin: 1.2em 0; overflow-x: auto; }
+.math-block { text-align: center; margin: 1.2em 0; padding: 0.3em 0; overflow: auto hidden; }
 .math-inline { white-space: nowrap; }
 .footnote-def { font-size: 0.88em; color: var(--mp-muted-color, #6b6b70); }
 .footnote-def:first-of-type { border-top: 1px solid var(--mp-rule-color, #e4e2dc); margin-top: 2.5em; padding-top: 1em; }

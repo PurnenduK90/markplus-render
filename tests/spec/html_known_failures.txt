@@ -154,47 +154,47 @@ footnotes:20 renderer -- footnote markup differs (label text, ids, defs in place
 footnotes:24 renderer -- footnote markup differs (label text, ids, defs in place)
 footnotes:25 renderer -- footnote markup differs (label text, ids, defs in place)
 footnotes:26 renderer -- footnote markup differs (label text, ids, defs in place)
-math:1 renderer -- math markup: span/p with data-math and $ delimiters
-math:2 renderer -- math markup: span/p with data-math and $ delimiters
-math:3 renderer -- math markup: span/p with data-math and $ delimiters
+math:1 renderer -- math markup: span/p with data-math, containing MathML
+math:2 renderer -- math markup: span/p with data-math, containing MathML
+math:3 renderer -- math markup: span/p with data-math, containing MathML
 math:4 markplus-deviation -- AST (core ledger): `$$` display math is a block-level math_block and splits the paragraph (PARSING_SPEC 4.9)
-math:5 renderer -- math markup: span/p with data-math and $ delimiters
-math:7 renderer -- math markup: span/p with data-math and $ delimiters
-math:8 renderer -- math markup: span/p with data-math and $ delimiters
-math:9 renderer -- math markup: span/p with data-math and $ delimiters
-math:11 renderer -- math markup: span/p with data-math and $ delimiters
-math:12 renderer -- math markup: span/p with data-math and $ delimiters
-math:13 renderer -- math markup: span/p with data-math and $ delimiters
-math:14 renderer -- math markup: span/p with data-math and $ delimiters
-math:15 renderer -- math markup: span/p with data-math and $ delimiters
+math:5 renderer -- math markup: span/p with data-math, containing MathML
+math:7 renderer -- math markup: span/p with data-math, containing MathML
+math:8 renderer -- math markup: span/p with data-math, containing MathML
+math:9 renderer -- math markup: span/p with data-math, containing MathML
+math:11 renderer -- math markup: span/p with data-math, containing MathML
+math:12 renderer -- math markup: span/p with data-math, containing MathML
+math:13 renderer -- math markup: span/p with data-math, containing MathML
+math:14 renderer -- math markup: span/p with data-math, containing MathML
+math:15 renderer -- math markup: span/p with data-math, containing MathML
 math:16 markplus-deviation -- AST (core ledger): `$$` display math is a block-level math_block and splits the paragraph (PARSING_SPEC 4.9)
 math:17 markplus-deviation -- AST (core ledger): `$$` display math is a block-level math_block and splits the paragraph (PARSING_SPEC 4.9)
-math:18 renderer -- math markup: span/p with data-math and $ delimiters
+math:18 renderer -- math markup: span/p with data-math, containing MathML
 math:21 markplus-deviation -- AST (core ledger): `$$` display math is a block-level math_block and splits the paragraph (PARSING_SPEC 4.9)
-math:22 renderer -- math markup: span/p with data-math and $ delimiters
+math:22 renderer -- math markup: span/p with data-math, containing MathML
 math:23 markplus-deviation -- AST (core ledger): `$$` display math is a block-level math_block and splits the paragraph (PARSING_SPEC 4.9)
 math:24 markplus-deviation -- AST (core ledger): `$$` display math is a block-level math_block and splits the paragraph (PARSING_SPEC 4.9)
-math:25 renderer -- math markup: span/p with data-math and $ delimiters
-math:26 renderer -- math markup: span/p with data-math and $ delimiters
-math:27 renderer -- math markup: span/p with data-math and $ delimiters
-math:28 renderer -- math markup: span/p with data-math and $ delimiters
-math:29 renderer -- math markup: span/p with data-math and $ delimiters
-math:30 renderer -- footnote markup differs (label text, ids, defs in place); math markup: span/p with data-math and $ delimiters
-math:31 renderer -- math markup: span/p with data-math and $ delimiters
-math:32 renderer -- math markup: span/p with data-math and $ delimiters
-math:33 renderer -- math markup: span/p with data-math and $ delimiters
+math:25 renderer -- math markup: span/p with data-math, containing MathML
+math:26 renderer -- math markup: span/p with data-math, containing MathML
+math:27 renderer -- math markup: span/p with data-math, containing MathML
+math:28 renderer -- math markup: span/p with data-math, containing MathML
+math:29 renderer -- math markup: span/p with data-math, containing MathML
+math:30 renderer -- footnote markup differs (label text, ids, defs in place); math markup: span/p with data-math, containing MathML
+math:31 renderer -- math markup: span/p with data-math, containing MathML
+math:32 renderer -- math markup: span/p with data-math, containing MathML
+math:33 renderer -- math markup: span/p with data-math, containing MathML
 math:34 markplus-deviation -- AST (core ledger): `$$` display math is a block-level math_block and splits the paragraph (PARSING_SPEC 4.9)
-math:35 renderer -- math markup: span/p with data-math and $ delimiters
-math:36 renderer -- math markup: span/p with data-math and $ delimiters
+math:35 renderer -- math markup: span/p with data-math, containing MathML
+math:36 renderer -- math markup: span/p with data-math, containing MathML
 math:37 markplus-deviation -- AST (core ledger): `$$` display math is a block-level math_block and splits the paragraph (PARSING_SPEC 4.9)
-math:38 renderer -- math markup: span/p with data-math and $ delimiters
-math:39 renderer -- math markup: span/p with data-math and $ delimiters
-math:40 renderer -- math markup: span/p with data-math and $ delimiters
-math:42 renderer -- math markup: span/p with data-math and $ delimiters
-math:43 renderer -- math markup: span/p with data-math and $ delimiters
-math:44 renderer -- math markup: span/p with data-math and $ delimiters
-math:45 renderer -- math markup: span/p with data-math and $ delimiters
-math:46 renderer -- math markup: span/p with data-math and $ delimiters
+math:38 renderer -- math markup: span/p with data-math, containing MathML
+math:39 renderer -- math markup: span/p with data-math, containing MathML
+math:40 renderer -- math markup: span/p with data-math, containing MathML
+math:42 renderer -- math markup: span/p with data-math, containing MathML
+math:43 renderer -- math markup: span/p with data-math, containing MathML
+math:44 renderer -- math markup: span/p with data-math, containing MathML
+math:45 renderer -- math markup: span/p with data-math, containing MathML
+math:46 renderer -- math markup: span/p with data-math, containing MathML
 tables:1 renderer -- headings get automatic ids
 tables:13 renderer -- headings get automatic ids
 strikethrough:6 markplus-deviation -- AST (core ledger): single `~x~` is subscript, not strikethrough (PARSING_SPEC 5)

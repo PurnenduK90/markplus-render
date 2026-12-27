@@ -15,20 +15,20 @@
 use serde_json::Value;
 use std::fmt::Write;
 
-use crate::blocks::RenderBlock;
+use crate::blocks::{RenderBlock, mathml};
 use crate::filters::{escape_html, escape_typst_string};
 use crate::plugin::RenderState;
 
 pub struct MathBlockRenderer;
 
 impl RenderBlock for MathBlockRenderer {
-    fn render_html(node: &Value, _st: &mut RenderState, out: &mut String) {
+    fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         let src = node.get("src").and_then(Value::as_str).unwrap_or("");
         writeln!(
             out,
-            "<p class=\"math-block\" data-math=\"{attr}\">$${text}$$</p>",
-            attr = escape_html(src),
-            text = html_escape::encode_text(src)
+            "<p class=\"math-block\" data-math=\"{}\">{}</p>",
+            escape_html(src),
+            render_html_math(src, true, st)
         )
         .unwrap();
     }
@@ -38,6 +38,18 @@ impl RenderBlock for MathBlockRenderer {
         out.push_str(&render_typst_math(src, true));
         out.push_str("\n\n");
     }
+}
+
+/// Math as MathML, or as its source between `$` / `$$` if it cannot be
+/// converted. Adds the MathML styles to the page's assets when used.
+pub(crate) fn render_html_math(src: &str, display: bool, st: &mut RenderState) -> String {
+    if let Some(mathml) = mathml::from_latex(src, display) {
+        st.add_css(mathml::CSS);
+        return mathml;
+    }
+    let delimiter = if display { "$$" } else { "$" };
+    let text = html_escape::encode_text(src);
+    format!("{delimiter}{text}{delimiter}")
 }
 
 /// Render a LaTeX math expression cleanly and safely for Typst.

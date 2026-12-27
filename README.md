@@ -209,6 +209,7 @@ let page = engine.render_html(&asset, "default/article.html.jinja")?; // `assets
 - **URL sanitization & percent-encoding:** All `link` (`href`) and `image` (`src`) destinations are filtered against unsafe schemes (`javascript:`, `vbscript:`, unsafe `data:`) and percent-encoded cleanly for HTML attributes (`data:image/{png,jpeg,jpg,gif,webp}` is allowed only on `<img>`).
 - **Attribute allowlisting:** Standard HTML nodes (`heading`, `link`, `image`) restrict unprefixed keys in `attrs` to an explicit safe allowlist (`data-*`, `aria-*`, `lang`, `dir`, `role`, `hidden`, `tabindex`, `title`, plus `target`/`rel`/`hreflang`/`type`/`download`/`referrerpolicy` on `<a>` and `width`/`height`/`loading`/`decoding`/`fetchpriority`/`referrerpolicy` on `<img>`). Event handlers (`on*`), `style`, `srcdoc`, and unapproved keys are stripped. Extension elements (`directive`, `widget`, `fenced`) emit author attributes under the `data-*` namespace.
 - **No raw HTML:** HTML written in a document (`raw_html` / `html_block`) is escaped and shown as text, never emitted as markup, so a document cannot add scripts or elements to the page. Comments are dropped. Typst output omits all of it. Elements beyond Markdown come from render plugins.
+- **HTML math:** formulas are limited in length and nesting and may not define macros. The generated MathML is checked against a list of allowed elements, attributes and sizes; anything else falls back to the escaped source.
 - **Typst & PDF compilation hardening:**
   - Remote `@preview` / `@local` Typst package fetching is **disabled by default** (`RenderEngineBuilder::with_remote_packages(false)`).
   - Typst math expressions go through a bounded LaTeX-to-Typst translator with balanced-delimiter checks and `#raw(...)` fallback so untrusted math cannot break out of `$ ... $` or execute Typst code.
@@ -221,7 +222,8 @@ These deliberate output choices distinguish `markplus_render` from vanilla Commo
 - **Automatic unique heading IDs:** Headings without an explicit `id` derive a slug (`my-heading`), deduplicated identically across the table of contents (`build_toc`) and rendered `<hN id="...">` elements (`foo`, `foo-1`, `foo-2`, ...).
 - **Footnotes:** HTML renders footnotes in place where defined, displays the original label (`[label]`), and allocates collision-free `fn-*` / `fnref-*` IDs. Typst resolves referenced footnotes inline via `#footnote[...]` and omits unreferenced definitions.
 - **GFM alerts & task lists:** Alerts emit `<blockquote class="<kind>">` without an auto-injected title element; task-list checkboxes emit `class="task-list-item-checkbox"`.
-- **Math:** HTML renders inline/block math as `<span class="math-inline" data-math="...">` / `<p class="math-block" data-math="...">` while keeping `$` / `$$` delimiters visible for downstream math libraries.
+- **Math:** HTML renders inline/block math as MathML inside `<span class="math-inline" data-math="...">` / `<p class="math-block" data-math="...">`, where `data-math` holds the LaTeX source. The few styles it needs are added to `assets.css`. A formula that cannot be converted is shown as its source with the `$` / `$$` delimiters. MathML uses the reader's math font (Cambria Math on Windows, STIX Two Math on macOS); some Linux systems have none installed.
+- **Task lists:** an item that starts with a checkbox is `<li class="task-list-item">`, so a theme can hide its bullet.
 
 ## License
 

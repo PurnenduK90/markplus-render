@@ -285,6 +285,13 @@ impl RenderState {
         self.target
     }
 
+    /// Styles a built-in renderer needs, added to the page once.
+    pub(crate) fn add_css(&mut self, css: &str) {
+        let mut assets = Assets::default();
+        assets.push_css(css);
+        self.assets.extend(&assets);
+    }
+
     pub(crate) fn into_assets(self) -> Assets {
         self.assets
     }

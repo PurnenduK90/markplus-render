@@ -22,7 +22,7 @@ use crate::blocks::attrs::{
 use crate::blocks::footnote::{
     alloc_html_footnote_ref, claim_typst_label, has_typst_label, resolve_typst_footnote_ref,
 };
-use crate::blocks::math::render_typst_math;
+use crate::blocks::math::{render_html_math, render_typst_math};
 use crate::filters::{escape_html, escape_typst, escape_typst_string, sanitize_and_escape_href};
 use crate::plugin::{NodeKind, RenderState};
 
@@ -133,9 +133,9 @@ pub(crate) fn render_html_inline(children: &[Value], st: &mut RenderState, out: 
                 let src = child.get("src").and_then(Value::as_str).unwrap_or("");
                 write!(
                     out,
-                    "<span class=\"math-inline\" data-math=\"{}\">${}$</span>",
+                    "<span class=\"math-inline\" data-math=\"{}\">{}</span>",
                     escape_html(src),
-                    safe_html_text(src)
+                    render_html_math(src, false, st)
                 )
                 .unwrap();
             }

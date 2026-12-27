@@ -20,6 +20,14 @@ use crate::plugin::RenderState;
 
 pub struct ListRenderer;
 
+/// A task item: the checkbox comes first, in a paragraph if the list is loose.
+fn starts_with_task_marker(children: &[Value]) -> bool {
+    children.first().is_some_and(|first| {
+        first["t"] == "task_marker"
+            || (first["t"] == "paragraph" && first["children"][0]["t"] == "task_marker")
+    })
+}
+
 impl RenderBlock for ListRenderer {
     fn render_html(node: &Value, st: &mut RenderState, out: &mut String) {
         let ordered = node
@@ -44,12 +52,16 @@ impl RenderBlock for ListRenderer {
         }
 
         for item in items {
-            out.push_str("<li>");
             let children = item
                 .get("children")
                 .and_then(Value::as_array)
                 .map(Vec::as_slice)
                 .unwrap_or(&[]);
+            out.push_str(if starts_with_task_marker(children) {
+                "<li class=\"task-list-item\">"
+            } else {
+                "<li>"
+            });
             for child in children {
                 let t = child.get("t").and_then(Value::as_str).unwrap_or("");
                 if is_block_type(t) {

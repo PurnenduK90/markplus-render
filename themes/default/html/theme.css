@@ -25,8 +25,9 @@ table { border-collapse: collapse; width: 100%; margin: 1em 0; }
 th, td { border: 1px solid #ddd; padding: 0.5em 0.75em; text-align: left; }
 th { background: #f0f0f0; font-weight: 600; }
 tr:nth-child(even) td { background: #fafafa; }
-.math-block { font-style: italic; text-align: center; margin: 1em 0; }
-.math-inline { font-style: italic; }
+.math-block { text-align: center; margin: 1em 0; padding: 0.3em 0; overflow: auto hidden; }
+.task-list-item { list-style: none; }
+.task-list-item-checkbox { margin: 0 0.4em 0 -1.3em; }
 .toc { background: #f9f9f9; border: 1px solid #e0e0e0; border-radius: 4px; padding: 1em 1.5em; margin-bottom: 2em; }
 .toc h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0; }
 .toc ul { margin: 0; padding-left: 1.2em; }

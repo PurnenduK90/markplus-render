@@ -3,7 +3,7 @@
 
 //! Integration tests for AST `v2.0` HTML rendering (independent of `markplus_core`).
 
-use markplus_render::{RenderEngine, SiteAsset};
+use markplus_render::{RenderEngine, SiteAsset, Target};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -315,6 +315,26 @@ fn html_table_has_headers_and_column_align() {
 }
 
 #[test]
+fn html_math_falls_back_to_its_source_and_brings_its_styles() {
+    let engine = RenderEngine::builder()
+        .build_with_templates(Default::default())
+        .unwrap();
+    let body = |src: &str| {
+        let asset = SiteAsset::new(None, vec![json!({ "t": "math_block", "src": src })]);
+        engine.render_body(&asset, Target::Html).unwrap()
+    };
+    let known = body("x");
+    assert_eq!(known.assets.css.len(), 1);
+    let unknown = body(r"\nosuchcommand <b>");
+    assert!(
+        unknown.body.contains(r"$$\nosuchcommand &lt;b&gt;$$"),
+        "{}",
+        unknown.body
+    );
+    assert!(unknown.assets.css.is_empty());
+}
+
+#[test]
 fn html_math_and_blockquote_and_hr() {
     let out = render_ast(vec![
         json!({ "t": "math_block", "src": "E = mc^2" }),
@@ -325,7 +345,14 @@ fn html_math_and_blockquote_and_hr() {
         json!({ "t": "hr" }),
     ]);
     assert!(out.contains("math-block"), "{out}");
-    assert!(out.contains("mc^2"), "{out}");
+    assert!(
+        out.contains("<p class=\"math-block\" data-math=\"E = mc^2\"><math display=\"block\">"),
+        "{out}"
+    );
+    assert!(
+        out.contains("data-math=\"x^2\"><math display=\"inline\"><msup><mi>x</mi><mn>2</mn></msup></math></span>"),
+        "{out}"
+    );
     assert!(out.contains("math-inline"), "{out}");
     assert!(out.contains("<blockquote class=\"note\">"), "{out}");
     assert!(out.contains("<hr>"), "{out}");
@@ -372,6 +399,7 @@ fn html_lists_tasks_definition_list_html_block_and_footnotes() {
             { "t": "paragraph", "children": [{ "t": "text", "text": "Note text" }] }
         ] }),
     ]);
+    assert!(out.contains("<li class=\"task-list-item\"><input"), "{out}");
     assert!(out.contains("checked> Done task"), "{out}");
     assert!(out.contains("disabled> Open task"), "{out}");
     assert!(out.contains("<ol start=\"5\">"), "{out}");
