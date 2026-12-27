@@ -4,7 +4,7 @@ Every page template (`page.html.jinja`, `page.typ.jinja`, or a named
 template) receives the variables below. Templates use
 [MiniJinja](https://docs.rs/minijinja), Jinja2 syntax. For a walkthrough of
 building a theme, see
-[creating-a-theme.md](../../markplus-themes/docs/creating-a-theme.md).
+[creating-a-theme.md](https://github.com/PurnenduK90/markplus-themes/blob/main/docs/creating-a-theme.md).
 
 ## Variables
 

@@ -2,7 +2,7 @@
 
 HTML, Typst, and PDF renderer for the [MarkPlus](https://github.com/PurnenduK90/markplus-core) ecosystem.
 
-Consumes a standalone AST `v2.0` [`SiteAsset`](src/asset.rs) (wire format defined by `markplus-ast.v2.0.schema.json`) with **no dependency on `markplus_core`**, and emits:
+Consumes a standalone AST `v2.0` [`SiteAsset`](https://github.com/PurnenduK90/markplus-render/blob/main/src/asset.rs) (wire format defined by `markplus-ast.v2.0.schema.json`) with **no dependency on `markplus_core`**, and emits:
 
 | Target | How |
 |---|---|
@@ -10,7 +10,7 @@ Consumes a standalone AST `v2.0` [`SiteAsset`](src/asset.rs) (wire format define
 | **Typst source** | AST `v2.0` → MiniJinja `*.typ.jinja` template (or body markup) → `.typ` string |
 | **PDF (native)** | Typst source → `typst-as-lib` (`pdf` feature) → `%PDF-` bytes |
 
-**Guides:** [usage](docs/usage.md) · [template context](docs/template-context.md) · [creating a theme](../markplus-themes/docs/creating-a-theme.md) · [creating a plugin](../markplus-plugins/docs/creating-a-plugin.md)
+**Guides:** [usage](https://github.com/PurnenduK90/markplus-render/blob/main/docs/usage.md) · [template context](https://github.com/PurnenduK90/markplus-render/blob/main/docs/template-context.md) · [creating a theme](https://github.com/PurnenduK90/markplus-themes/blob/main/docs/creating-a-theme.md) · [creating a plugin](https://github.com/PurnenduK90/markplus-plugins/blob/main/docs/creating-a-plugin.md)
 
 ## Quick start
 
@@ -84,7 +84,7 @@ extends = "default"         # optional: inherit pages, partials, assets, fonts
 accent = "#1565c0"
 ```
 
-See [`themes/default/`](themes/default) for a complete example. Theme
+See [`themes/default/`](https://github.com/PurnenduK90/markplus-render/tree/main/themes/default) for a complete example. Theme
 templates are namespaced as `@<theme>/<target>/<path>` (e.g.
 `@default/html/page.html.jinja`), so two themes never collide; inside a theme,
 relative names resolve within the same theme set. With `extends`, a child's

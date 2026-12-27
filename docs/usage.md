@@ -6,8 +6,8 @@ docs:
 
 - [README](../README.md): overview, theme layout, plugin API, safety model;
 - [template-context.md](template-context.md): what page templates receive;
-- [creating-a-theme.md](../../markplus-themes/docs/creating-a-theme.md);
-- [creating-a-plugin.md](../../markplus-plugins/docs/creating-a-plugin.md).
+- [creating-a-theme.md](https://github.com/PurnenduK90/markplus-themes/blob/main/docs/creating-a-theme.md);
+- [creating-a-plugin.md](https://github.com/PurnenduK90/markplus-plugins/blob/main/docs/creating-a-plugin.md).
 
 If you don't need control over each step, the `markplus` crate's `Pipeline`
 does parsing, plugins, themes and rendering in one call.
@@ -90,7 +90,7 @@ From Typst source you made yourself: `compile_pdf(src)`,
 `compile_pdf_with_fonts(src, &fonts)`.
 
 - **Fonts:** the engine's fonts first, then the theme's `typst/fonts/`, then
-  system fonts. The `markplus-themes` crate embeds fonts so PDFs don't
+  system fonts. The `markplus_themes` crate embeds fonts so PDFs don't
   depend on the host.
 - **Images:** only image files under the image root are read; anything else
   (missing, remote, outside the root) becomes a placeholder plus a warning.

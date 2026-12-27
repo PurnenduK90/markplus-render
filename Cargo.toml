@@ -4,6 +4,7 @@
 name = "markplus_render"
 version = "0.2.0"
 edition = "2024"
+rust-version = "1.89"
 license = "Apache-2.0"
 description = "HTML and PDF renderer for the MarkPlus ecosystem (AST v2.0 -> HTML / Typst -> PDF)"
 readme = "README.md"
