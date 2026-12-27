@@ -1,26 +1,37 @@
+[workspace]
+
 [package]
 name = "markplus_render"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
+rust-version = "1.89"
 license = "Apache-2.0"
-description = "HTML and PDF renderer for the MarkPlus ecosystem (AST → HTML / Typst → PDF)"
+description = "HTML and PDF renderer for the MarkPlus ecosystem (AST v2.0 -> HTML / Typst -> PDF)"
 readme = "README.md"
+homepage = "https://cadiora.com/markplus/"
 repository = "https://github.com/PurnenduK90/markplus-render"
-keywords = ["markdown", "renderer", "typst", "html", "wasm"]
-categories = ["text-processing", "rendering", "wasm"]
+documentation = "https://docs.rs/markplus_render"
+keywords = ["markdown", "html", "pdf", "typst", "wasm"]
+categories = ["text-processing", "template-engine", "wasm"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 # ---------------------------------------------------------------------------
-# Core dependencies — always present
+# Core dependencies — pure Rust, WASM-lite safe (zero markplus_core dependency)
 # ---------------------------------------------------------------------------
 [dependencies]
-markplus_core = { version = "1.0.0" }
-serde         = { version = "1.0", features = ["derive"] }
-serde_json    = "1.0"
-tera          = "1.20"
-anyhow        = "1.0"
+serde       = { version = "1.0", features = ["derive"] }
+serde_json  = "1.0"
+anyhow      = "1.0"
+html-escape = "0.2.14"
+minijinja   = { version = "2", default-features = false, features = ["builtins", "serde", "multi_template"] }
+# Reads LaTeX math; also writes the MathML for HTML output (pure Rust, WASM-safe)
+pulldown-latex = "0.8"
+# theme.toml manifests (pure Rust, WASM-safe)
+toml        = { version = "0.8", default-features = false, features = ["parse"] }
+# Open-source fonts for the built-in PDF themes, as static bytes (`pdf-fonts`).
+typst-assets = { version = "0.14", features = ["fonts"], optional = true }
 
 # ---------------------------------------------------------------------------
 # Optional wasm-bindgen glue (enabled by `--features wasm`)
@@ -29,40 +40,39 @@ wasm-bindgen             = { version = "0.2", optional = true }
 web-sys                  = { version = "0.3", features = ["console"], optional = true }
 serde-wasm-bindgen       = { version = "0.6", optional = true }
 console_error_panic_hook = { version = "0.1", optional = true }
-mermaid-rs-renderer = { version = "0.2.2", default-features = false }
+js-sys                   = { version = "0.3", optional = true }
 
 # ---------------------------------------------------------------------------
-# Native-only: full Typst engine with font discovery
+# Optional PDF compilation via Typst (native only, gated by `--features pdf`)
 # ---------------------------------------------------------------------------
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-typst        = "0.14"
-typst-as-lib = { version = "0.15", features = ["packages", "reqwest", "typst-kit-fonts"] }
-typst-pdf    = "0.14"
-typst-kit    = { version = "0.14", features = ["fonts"] }
-
-# ---------------------------------------------------------------------------
-# Wasm-only: minimal Typst engine + embedded fonts; typst-kit excluded
-# (typst-kit pulls in native-tls / openssl which cannot compile to wasm)
-# ---------------------------------------------------------------------------
-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
-typst        = "0.14"
-typst-as-lib = { version = "0.15" }
-typst-pdf    = "0.14"
-getrandom    = { version = "0.3", features = ["wasm_js"] }
-wasm-bindgen = "0.2"
-js-sys       = "0.3"
+typst        = { version = "0.14", optional = true }
+typst-as-lib = { version = "0.15", features = ["packages", "reqwest", "typst-kit-fonts"], optional = true }
+typst-pdf    = { version = "0.14", optional = true }
+typst-kit    = { version = "0.14", features = ["fonts"], optional = true }
 
 # ---------------------------------------------------------------------------
 # Features
 # ---------------------------------------------------------------------------
 [features]
-# default: native HTML + Typst renderers only — no wasm-bindgen exports
-default = []
-# wasm: adds wasm-bindgen exports; keep off unless building for wasm target
-wasm = ["wasm-bindgen", "web-sys", "serde-wasm-bindgen", "console_error_panic_hook"]
+# default: native HTML + Typst + in-process PDF compilation with embedded fonts
+default = ["pdf", "pdf-fonts"]
+# pdf: enables Typst PDF compilation via typst / typst-as-lib (native only)
+pdf = ["dep:typst", "dep:typst-as-lib", "dep:typst-pdf", "dep:typst-kit"]
+# pdf-fonts: embeds the fonts the built-in PDF themes name (about 9 MB), so PDFs need no host fonts
+pdf-fonts = ["dep:typst-assets"]
+# wasm: adds wasm-bindgen exports cleanly without Typst/font/FS overhead
+wasm = ["dep:wasm-bindgen", "dep:web-sys", "dep:serde-wasm-bindgen", "dep:console_error_panic_hook", "dep:js-sys"]
 
 # ---------------------------------------------------------------------------
 # Dev / example dependencies
 # ---------------------------------------------------------------------------
 [dev-dependencies]
 tempfile = "3"
+# Shared spec examples + AST fixtures (the core <-> render contract); no parser dependency.
+markplus-spec-tests = { path = "../markplus-spec-tests" }
+
+# Embedded open-source fonts (already in the typst dependency tree) so PDF
+# tests can pass font bytes without shipping binaries in this repository.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+typst-assets = { version = "0.14", features = ["fonts"] }

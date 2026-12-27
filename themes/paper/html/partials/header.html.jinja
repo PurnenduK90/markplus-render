@@ -1,0 +1,24 @@
+{% if meta and (meta.title or meta.subtitle or meta.author or meta.date or meta.tags) -%}
+<header class="mp-header">
+  {%- if meta.title %}
+  <h1 class="mp-title">{{ meta.title | safe_html }}</h1>
+  {%- endif %}
+  {%- if meta.subtitle %}
+  <p class="mp-subtitle">{{ meta.subtitle | safe_html }}</p>
+  {%- endif %}
+  {%- if meta.author or meta.date %}
+  <p class="mp-byline">
+    {%- if meta.author %}<span class="mp-author">{{ meta.author | safe_html }}</span>{% endif %}
+    {%- if meta.author and meta.date %}<span class="mp-sep" aria-hidden="true"> · </span>{% endif %}
+    {%- if meta.date %}<time class="mp-date" datetime="{{ meta.date }}">{{ meta.date | date_fmt }}</time>{% endif -%}
+  </p>
+  {%- endif %}
+  {%- if meta.tags %}
+  <ul class="mp-tags">
+    {%- for tag in meta.tags %}
+    <li class="mp-tag">{{ tag | safe_html }}</li>
+    {%- endfor %}
+  </ul>
+  {%- endif %}
+</header>
+{%- endif %}

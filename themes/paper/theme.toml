@@ -1,0 +1,36 @@
+# `paper`: a clean, single-column article for the web (HTML target).
+#
+# Every string or number below reaches the CSS as a `--mp-<name>` custom
+# property (underscores become dashes), e.g. `max_width` -> `--mp-max-width`.
+# Booleans are template switches only. A document overrides any of them with
+# a `theme:` table in its front matter; an engine with `with_theme_variable`.
+#
+# CSS values go through the `css_value` filter: anything that could leave
+# its declaration (`< > { } ; \ @`, `url(`, comments, ...) becomes `initial`,
+# so the stylesheet's `var(--mp-x, fallback)` applies.
+
+name = "paper"
+description = "Clean single-column article: serif body, generous measure, optional table of contents."
+version = "0.1.0"
+
+[variables]
+lang = "en"
+# Layout and type
+max_width = "42rem"
+font_size = "1.0625rem"
+line_height = 1.7
+body_font = "Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif"
+heading_font = "Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif"
+mono_font = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
+# Colours
+text_color = "#1d1d1f"
+muted_color = "#6b6b70"
+background = "#fdfdfb"
+accent = "#9c2f2f"
+rule_color = "#e4e2dc"
+code_background = "#f4f2ee"
+# Table of contents (inline, above the body)
+show_toc = false
+toc_title = "Contents"
+# Optional footer line (plain text)
+footer = ""

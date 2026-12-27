@@ -1,0 +1,23 @@
+# The built-in MarkPlus theme. It is embedded in markplus_render, so engines
+# work without any templates or themes directory, and it doubles as the
+# reference layout for theme authors:
+#
+#   <themes_dir>/<name>/theme.toml
+#   <themes_dir>/<name>/html/page.html.jinja    (+ other *.jinja partials, *.css, *.js)
+#   <themes_dir>/<name>/typst/page.typ.jinja    (+ other *.jinja partials, *.typ preamble)
+#   <themes_dir>/<name>/typst/fonts/*.{ttf,otf,ttc,otc}
+
+name = "default"
+description = "Built-in MarkPlus article theme for HTML and Typst/PDF."
+version = "0.2.0"
+
+# Defaults for the `theme` template variable. A document overrides any of
+# them with a `theme:` table in its front matter.
+[variables]
+lang = "en"
+toc_title = "Contents"
+max_width = "780px"
+paper = "a4"
+body_font = "Liberation Serif"
+heading_font = "Liberation Sans"
+mono_font = "Liberation Mono"

@@ -1,0 +1,32 @@
+# `report`: a formal PDF report (Typst target). It extends `simple`, so it
+# reuses simple's variable helpers (`partials/setup.typ.jinja`) and element
+# styling (`theme.typ`), and adds a cover page, a contents page, running
+# headers and footers with page numbers, numbered headings and chapter
+# breaks (`report.typ`). Variables merge over simple's (these keys win).
+
+name = "report"
+description = "Formal PDF report: cover page, contents, running headers/footers with page numbers, numbered headings."
+version = "0.1.0"
+extends = "simple"
+
+[variables]
+margin = "2.5cm"
+font_size = "11pt"
+body_font = "New Computer Modern"
+heading_font = "New Computer Modern"
+accent = "#1f3a5f"
+heading_numbering = "1.1"
+# Cover page (needs a `title` in the front matter).
+cover = true
+# Small line above the title on the cover, e.g. a company or department.
+organization = ""
+# Contents page (roman page numbers); body pages restart at 1.
+show_toc = true
+toc_title = "Contents"
+toc_depth = 3
+# Running header: document title left, current level-1 section right.
+running_header = true
+# Footer text on the left; the page number is on the right.
+footer_text = ""
+# Start each level-1 heading on a new page.
+chapter_breaks = true
