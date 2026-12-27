@@ -24,7 +24,7 @@ serde_json  = "1.0"
 anyhow      = "1.0"
 html-escape = "0.2.14"
 minijinja   = { version = "2", default-features = false, features = ["builtins", "serde", "multi_template"] }
-# LaTeX math -> MathML for HTML output (pure Rust, WASM-safe)
+# Reads LaTeX math; also writes the MathML for HTML output (pure Rust, WASM-safe)
 pulldown-latex = "0.8"
 # theme.toml manifests (pure Rust, WASM-safe)
 toml        = { version = "0.8", default-features = false, features = ["parse"] }

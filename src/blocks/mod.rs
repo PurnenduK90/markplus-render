@@ -27,11 +27,13 @@ pub mod heading;
 pub mod hr;
 pub mod html;
 pub mod inline;
+mod latex;
 pub mod list;
 pub mod math;
 mod mathml;
 pub mod paragraph;
 pub mod table;
+mod typst_math;
 
 /// A built-in renderer for one block node type, one method per target.
 ///

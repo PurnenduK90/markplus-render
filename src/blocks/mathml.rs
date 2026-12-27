@@ -14,38 +14,41 @@
 
 //! LaTeX math to MathML, which browsers typeset without a script.
 //!
-//! `pulldown-latex` does the conversion. Documents are untrusted, so the input
-//! is limited first (length, nesting, no macro definitions) and the output is
-//! checked against an allowlist of MathML afterwards. Whatever does not pass
-//! is shown as source by the caller.
+//! `pulldown-latex` does the conversion. Documents are untrusted, so the
+//! output is checked against an allowlist of MathML. Whatever does not pass is
+//! shown as source by the caller.
 
 use pulldown_latex::config::{DisplayMode, RenderConfig};
-use pulldown_latex::{Parser, Storage, push_mathml};
+use pulldown_latex::event::{ArrayColumn, EnvironmentFlow, Event, Grouping};
+use pulldown_latex::push_mathml;
+
+use crate::blocks::latex;
 
 /// Alignment, spacing and rules for the tables that matrices, cases and
-/// aligned equations become. MathML has no attributes for these.
+/// aligned equations become. MathML has no attributes for these, and Chrome
+/// aligns to the right only with `-webkit-right`.
 pub(crate) const CSS: &str = "\
 math { font-style: normal; }
 math mtable { border-collapse: collapse; }
 math .menv-alignlike > mtr > mtd { padding-left: 0; padding-right: 0; }
-math .menv-alignlike > mtr > mtd:nth-child(odd) { text-align: right; }
+math .menv-alignlike > mtr > mtd:nth-child(odd) { text-align: right; text-align: -webkit-right; }
 math .menv-alignlike > mtr > mtd:nth-child(even), math .menv-cells-left > mtr > mtd, math mtd.cell-left { text-align: left; }
-math .menv-cells-right > mtr > mtd, math mtd.cell-right { text-align: right; }
+math .menv-cells-right > mtr > mtd, math mtd.cell-right { text-align: right; text-align: -webkit-right; }
 math .menv-align > mtr > mtd:nth-child(2n + 3) { padding-left: 1em; }
 math .menv-cases > mtr > mtd:first-child { padding-right: 1em; }
 math mtd.menv-left-solid { border-left: 1px solid; }
 math mtd.menv-right-solid { border-right: 1px solid; }
 math mtd.menv-left-dashed { border-left: 1px dashed; }
 math mtd.menv-right-dashed { border-right: 1px dashed; }
+math mtr.menv-hline > mtd { border-top: 1px solid; }
+math mtr.menv-hdashline > mtd { border-top: 1px dashed; }
+math mtr:not(:has(> mtd:not(:empty))) > mtd { padding: 0; border-left: 0; border-right: 0; }
+math .mline-over { border-top: 1px solid; padding-top: 0.1em; }
+math .mline-under { border-bottom: 1px solid; padding-bottom: 0.1em; }
 ";
 
-const MAX_SOURCE_BYTES: usize = 4096;
-const MAX_NESTING: usize = 32;
 /// Elements open at once in the output.
 const MAX_ELEMENTS_OPEN: usize = 128;
-/// Commands used as the unbraced argument of another command. The converter
-/// recurses for these alone, using about 20 KB of stack each in debug builds.
-const MAX_CHAINED: usize = 16;
 /// Largest space or size a formula may ask for, in em.
 const MAX_EM: f32 = 20.0;
 /// Largest negative space, so a formula cannot cover the text around it.
@@ -54,22 +57,75 @@ const MAX_NEGATIVE_EM: f32 = 2.0;
 /// `src` as a `<math>` element, or `None` if it is empty, is not understood,
 /// or asks for something a document may not do.
 pub(crate) fn from_latex(src: &str, display: bool) -> Option<String> {
-    if src.trim().is_empty() || !source_is_acceptable(src) {
-        return None;
-    }
-    // The converter is not known to panic on what gets this far, but one odd
-    // formula must not take the document down.
-    let out = std::panic::catch_unwind(|| convert(src, display)).ok()??;
+    let out = latex::with_events(src, |events| convert(events, display))?;
     // The converter leaves the symbols `<` and `&` unescaped.
     let out = out.replace("><</", ">&lt;</").replace(">&</", ">&amp;</");
+    // A space at either end of `\text`.
+    let out = out.replace("&nbsp;", "\u{a0}");
+    let out = tidy(&out);
     is_safe_mathml(&out).then_some(out)
 }
 
-fn convert(src: &str, display: bool) -> Option<String> {
-    let storage = Storage::new();
-    let events = Parser::new(src, &storage)
-        .collect::<Result<Vec<_>, _>>()
-        .ok()?;
+/// Corrects two things in the converter's scripts:
+///
+/// - the space it writes before `\lim` ends up inside the script, as an
+///   extra child, and browsers then show the script on the line;
+/// - browsers do not stretch the lines of `\overline` and `\underline`, so
+///   those become a border.
+fn tidy(math: &str) -> String {
+    const SPACE: &str = "<mspace width=\"0.1667em\" />";
+    const SCRIPTS: [&str; 6] = ["munderover", "msubsup", "munder", "mover", "msub", "msup"];
+    let mut out = String::with_capacity(math.len());
+    // Where each open script starts and where its content does.
+    let mut open: Vec<(usize, usize)> = Vec::new();
+    let mut rest = math;
+    while let Some(i) = rest.find('<') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let tag = &rest[..rest.find('>').map_or(rest.len(), |end| end + 1)];
+        rest = &rest[tag.len()..];
+        let name = tag[1..].trim_start_matches('/');
+        let name = &name[..name.find([' ', '>']).unwrap_or(name.len())];
+        if tag == SPACE {
+            let mut at = out.len();
+            for (start, content) in open.iter_mut().rev() {
+                if *content != at {
+                    break;
+                }
+                at = *start;
+                *start += SPACE.len();
+                *content += SPACE.len();
+            }
+            out.insert_str(at, SPACE);
+        } else if !SCRIPTS.contains(&name) {
+            out.push_str(tag);
+        } else if !tag.starts_with("</") {
+            open.push((out.len(), out.len() + tag.len()));
+            out.push_str(tag);
+        } else {
+            let line = match name {
+                "mover" if out.ends_with(">‾</mi>") => Some(("mline-over", "<mi")),
+                "munder" if out.ends_with(">_</mo>") => Some(("mline-under", "<mo")),
+                _ => None,
+            };
+            if let (Some((start, content)), Some((class, element))) = (open.pop(), line)
+                && let Some(end) = out.rfind(element).filter(|end| *end >= content)
+            {
+                let base = out[content..end].to_string();
+                let attributes = out[start + 1 + name.len()..content].to_string();
+                out.truncate(start);
+                out.push_str(&format!("<mrow class=\"{class}\"{attributes}{base}</mrow>"));
+            } else {
+                out.push_str(tag);
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn convert(events: Vec<Event<'_>>, display: bool) -> Option<String> {
+    let events = close_ruled_tables(events);
     let config = RenderConfig {
         display_mode: if display {
             DisplayMode::Block
@@ -84,122 +140,38 @@ fn convert(src: &str, display: bool) -> Option<String> {
     Some(out)
 }
 
-/// Bounds the converter's work: it slows down on deep nesting, and macros
-/// can multiply their input.
-fn source_is_acceptable(src: &str) -> bool {
-    if src.len() > MAX_SOURCE_BYTES {
-        return false;
-    }
-    let mut depth = 0usize;
-    let mut chained = 0usize;
-    let mut rest = src;
-    while let Some(i) = rest.find(['\\', '{', '}', '%']) {
-        let after = &rest[i + 1..];
-        match rest.as_bytes()[i] {
-            b'{' => depth += 1,
-            b'}' => depth = depth.saturating_sub(1),
-            // A comment could hide a chain of commands.
-            b'%' => return false,
-            _ => {
-                let len = after
-                    .find(|c: char| !c.is_ascii_alphabetic())
-                    .unwrap_or(after.len());
-                match &after[..len] {
-                    // `\{`, `\\`, `\,`: skip the character.
-                    "" => {
-                        let skip = after.chars().next().map_or(0, char::len_utf8);
-                        rest = &after[skip..];
-                        continue;
-                    }
-                    "left" | "begin" => depth += 1,
-                    "right" | "end" => depth = depth.saturating_sub(1),
-                    // `\char` can panic in the converter; the others define macros.
-                    "char" | "def" | "gdef" | "edef" | "xdef" | "let" | "futurelet"
-                    | "newcommand" | "renewcommand" | "providecommand" => return false,
-                    name => chained += usize::from(chains(arity(name), &after[len..])),
-                }
-                rest = &after[len..];
-                if depth > MAX_NESTING || chained > MAX_CHAINED {
-                    return false;
-                }
-                continue;
+/// A rule under the last row of an `array` is the top of one more, empty row,
+/// which needs all its cells for the rule to go right across.
+fn close_ruled_tables(events: Vec<Event<'_>>) -> Vec<Event<'_>> {
+    let mut out = Vec::with_capacity(events.len());
+    // The number of columns of each open group, 0 if it is not an `array`.
+    let mut columns = Vec::new();
+    let mut events = events.into_iter().peekable();
+    while let Some(event) = events.next() {
+        match &event {
+            Event::Begin(Grouping::Array(spec)) => columns.push(
+                spec.iter()
+                    .filter(|column| matches!(column, ArrayColumn::Column(_)))
+                    .count(),
+            ),
+            Event::Begin(_) => columns.push(0),
+            Event::End => {
+                columns.pop();
             }
+            _ => {}
         }
-        if depth > MAX_NESTING {
-            return false;
-        }
-        rest = after;
-    }
-    true
-}
-
-/// How many arguments a command takes, for the commands whose unbraced
-/// argument may be another command. Every command `pulldown-latex` 0.8 knows
-/// was tried; check again when updating it.
-fn arity(name: &str) -> usize {
-    match name {
-        "sideset" => 3,
-        "binom" | "cfrac" | "dbinom" | "dfrac" | "frac" | "overset" | "stackrel" | "tbinom"
-        | "textcolor" | "tfrac" | "underset" => 2,
-        "Overrightarrow" | "acute" | "bar" | "boldsymbol" | "breve" | "cancel" | "check"
-        | "ddot" | "dot" | "grave" | "hat" | "mathring" | "not" | "pmod" | "relax" | "sqrt"
-        | "tilde" | "vec" | "widecheck" | "widehat" | "wideparen" | "widetilde" | "xleftarrow"
-        | "xrightarrow" => 1,
-        _ if name.starts_with("math")
-            || name.starts_with("sym")
-            || name.starts_with("over")
-            || name.starts_with("under") =>
-        {
-            1
-        }
-        _ => 0,
-    }
-}
-
-/// Whether one of the `arguments` at the start of `rest` is a command without
-/// braces around it, so that the converter may recurse. The only argument of a
-/// command can safely be a symbol (`\bar\psi`). Among several, any command
-/// counts: it may take what follows as its own arguments, hiding where the
-/// next of ours starts.
-fn chains(arguments: usize, mut rest: &str) -> bool {
-    for _ in 0..arguments {
-        rest = rest.trim_start();
-        if let Some(optional) = rest.strip_prefix('[') {
-            let (inside, after) = optional.split_once(']').unwrap_or((optional, ""));
-            if inside.contains(['\\', '[']) {
-                return true;
-            }
-            rest = after.trim_start();
-        }
-        let mut chars = rest.chars();
-        match chars.next() {
-            Some('\\') => {
-                let after = chars.as_str();
-                let len = after
-                    .find(|c: char| !c.is_ascii_alphabetic())
-                    .unwrap_or(after.len());
-                return arguments > 1 || arity(&after[..len]) > 0;
-            }
-            Some('{') => {
-                let mut depth = 1;
-                let mut escaped = false;
-                let end = chars.as_str().find(|c| {
-                    match c {
-                        _ if escaped => escaped = false,
-                        '\\' => escaped = true,
-                        '{' => depth += 1,
-                        '}' => depth -= 1,
-                        _ => {}
-                    }
-                    depth == 0
-                });
-                rest = end.map_or("", |i| &chars.as_str()[i + 1..]);
-            }
-            Some(_) => rest = chars.as_str(),
-            None => return false,
+        let rule = matches!(
+            &event,
+            Event::EnvironmentFlow(EnvironmentFlow::NewLine { horizontal_lines, .. })
+                if !horizontal_lines.is_empty()
+        );
+        out.push(event);
+        if rule && matches!(events.peek(), Some(Event::End)) {
+            let missing = columns.last().map_or(0, |n| n.saturating_sub(1));
+            out.extend((0..missing).map(|_| Event::EnvironmentFlow(EnvironmentFlow::Alignment)));
         }
     }
-    false
+    out
 }
 
 /// Whether `out` is well-formed and uses only known MathML elements and
@@ -385,6 +357,42 @@ mod tests {
     }
 
     #[test]
+    fn spaces_and_older_tex() {
+        assert!(ok(r"\text{if } x").contains("<mtext>if\u{a0}</mtext>"));
+        assert!(ok(r"\text{5\% of}").contains("<mtext>5% of</mtext>"));
+        for space in [r"a\ b", "a~b"] {
+            assert!(ok(space).contains(r#"<mspace width="0.25em""#), "{space}");
+        }
+        assert!(ok(r"a\mkern9mu b").contains(r#"<mspace width="0.5em""#));
+        assert!(ok(r"{a \over b}").contains("<mfrac>"));
+        assert!(ok(r"\mbox{a}").contains("<mtext>a</mtext>"));
+        assert!(ok(r"a \\ b").contains("<mtable>"));
+    }
+
+    #[test]
+    fn scripts_and_lines() {
+        let block = |src| from_latex(src, true).unwrap();
+        let space = "<mspace width=\"0.1667em\" />";
+        assert!(block(r"x \lim_y").contains(&format!("{space}<munder><mi>lim</mi>")));
+        assert!(block(r"x \overset{a}{\max_b}").contains("<munder><mi>max</mi>"));
+        assert!(block(r"x \sin^2 y").contains(&format!("{space}<msup><mi>sin</mi>")));
+        assert_eq!(
+            block(r"\overline{A\underline{B}}"),
+            concat!(
+                r#"<math display="block"><mrow class="mline-over"><mrow><mi>A</mi>"#,
+                r#"<mrow class="mline-under"><mrow><mi>B</mi></mrow></mrow></mrow></mrow></math>"#
+            )
+        );
+        // The rule under the table crosses both columns.
+        assert!(
+            block(r"\begin{array}{lr} a & b \\ \hline \end{array}").ends_with(concat!(
+                r#"<mtr class="menv-hline"><mtd class="cell-left"></mtd>"#,
+                r#"<mtd class="cell-right"></mtd></mtr></mtable></math>"#
+            ))
+        );
+    }
+
+    #[test]
     fn text_is_escaped() {
         assert!(ok(r"\text{<script>x</script>}").contains("&lt;script"));
         assert!(ok("a<b").contains("&lt;"));
@@ -428,7 +436,7 @@ mod tests {
                 let _ = from_latex(&open.repeat(n), true);
             }
         }
-        let _ = from_latex(&r"\sqrt".repeat(MAX_SOURCE_BYTES / 5), true);
+        let _ = from_latex(&r"\sqrt".repeat(latex::MAX_SOURCE_BYTES / 5), true);
         assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
     }
 
@@ -506,7 +514,7 @@ mod tests {
             let unit: String = (0..1 + next(4))
                 .map(|_| PIECES[next(PIECES.len())])
                 .collect();
-            let src = unit.repeat(MAX_SOURCE_BYTES / unit.len());
+            let src = unit.repeat(latex::MAX_SOURCE_BYTES / unit.len());
             let start = std::time::Instant::now();
             let _ = from_latex(&src, true);
             let took = start.elapsed();
@@ -621,8 +629,10 @@ mod tests {
                 .map(|_| PIECES[next(PIECES.len())])
                 .collect();
             // Not through `from_latex`, which would hide a panic.
-            if source_is_acceptable(&src) {
-                converted += usize::from(convert(&src, next(2) == 0).is_some());
+            if latex::source_is_acceptable(&src) {
+                let display = next(2) == 0;
+                let out = latex::parse(&src, &|events| convert(events, display));
+                converted += usize::from(out.flatten().is_some());
             }
         }
         assert!(converted > cases / 100, "{converted}");
