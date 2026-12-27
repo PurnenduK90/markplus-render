@@ -8,9 +8,11 @@ rust-version = "1.89"
 license = "Apache-2.0"
 description = "HTML and PDF renderer for the MarkPlus ecosystem (AST v2.0 -> HTML / Typst -> PDF)"
 readme = "README.md"
+homepage = "https://cadiora.com/markplus/"
 repository = "https://github.com/PurnenduK90/markplus-render"
-keywords = ["markdown", "renderer", "typst", "html", "wasm"]
-categories = ["text-processing", "rendering", "wasm"]
+documentation = "https://docs.rs/markplus_render"
+keywords = ["markdown", "html", "pdf", "typst", "wasm"]
+categories = ["text-processing", "template-engine", "wasm"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
