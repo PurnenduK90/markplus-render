@@ -1,0 +1,68 @@
+// MarkPlus `simple` theme: Typst page (compiled to PDF by markplus_render).
+{% include "partials/setup.typ.jinja" %}
+
+#set document(
+  title: "{% if meta and meta.title %}{{ meta.title | safe_typst_str }}{% else %}Document{% endif %}",
+  {%- if meta and meta.author %}
+  author: "{{ meta.author | string | safe_typst_str }}",
+  {%- endif %}
+)
+
+#set page(
+  paper: mp-str("paper", "a4"),
+  margin: mp-length("margin", 2.4cm),
+  numbering: if mp-bool("page_numbers", true) { "1" } else { none },
+  number-align: center,
+)
+
+#set text(
+  font: mp-fonts("body_font", mp-serif-fonts),
+  size: mp-length("font_size", 11pt),
+  lang: mp-lang(),
+  fill: mp-color("text_color", luma(20)),
+)
+
+#set par(justify: mp-bool("justify", true), leading: mp-length("leading", 0.68em))
+
+// Theme and plugin preambles (`#set` / `#show` rules, definitions).
+{% for p in assets.preamble %}
+{{ p | safe }}
+{% endfor %}
+
+{%- block title %}
+{%- if meta and (meta.title or meta.subtitle or meta.author or meta.date) %}
+// ── Title block ────────────────────────────────────────────────────────────
+#block(width: 100%, below: 2em)[
+  {%- if meta.title %}
+  #text(font: mp-fonts("heading_font", mp-serif-fonts), size: 2.1em, weight: "bold", fill: mp-color("accent", rgb("#7a2a2a")))[{{ meta.title | safe_typst }}]
+  {%- endif %}
+  {%- if meta.subtitle %}
+  #v(0.2em)
+  #text(size: 1.25em, style: "italic")[{{ meta.subtitle | safe_typst }}]
+  {%- endif %}
+  {%- if meta.author or meta.date %}
+  #v(0.4em)
+  #text(fill: mp-color("muted_color", luma(100)))[
+    {%- if meta.author %}{{ meta.author | string | safe_typst }}{% endif %}
+    {%- if meta.author and meta.date %} #sym.dot.c {% endif %}
+    {%- if meta.date %}{{ meta.date | date_fmt | safe_typst }}{% endif -%}
+  ]
+  {%- endif %}
+  #v(0.3em)
+  #line(length: 100%, stroke: 0.6pt + mp-color("accent", rgb("#7a2a2a")))
+]
+{%- endif %}
+{%- endblock %}
+
+{%- block toc %}
+{%- if theme.show_toc and toc and toc | length > 1 %}
+// ── Contents ───────────────────────────────────────────────────────────────
+#outline(title: "{{ theme.toc_title | default('Contents') | safe_typst_str }}", depth: mp-int("toc_depth", 3))
+#v(1.5em)
+{%- endif %}
+{%- endblock %}
+
+// ── Body ───────────────────────────────────────────────────────────────────
+{% block content %}
+{{ body | safe }}
+{% endblock %}

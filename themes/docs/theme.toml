@@ -1,0 +1,36 @@
+# `docs`: documentation layout (HTML target). It extends `paper`, so it
+# reuses paper's skeleton (`base.html.jinja`), header/footer partials and
+# element styling, then adds a sidebar table of contents (`theme.css`) and a
+# small script (`theme.js`) that highlights the current section and
+# collapses/expands nested entries.
+#
+# Variables are merged over paper's: these keys win, the rest are inherited.
+
+name = "docs"
+description = "Documentation layout: sticky sidebar TOC with section highlight and collapsible entries, sans-serif text."
+version = "0.1.0"
+extends = "paper"
+
+[variables]
+max_width = "48rem"
+font_size = "1rem"
+line_height = 1.65
+body_font = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+heading_font = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+text_color = "#1f2328"
+muted_color = "#59636e"
+background = "#ffffff"
+accent = "#0969da"
+rule_color = "#d1d9e0"
+code_background = "#f6f8fa"
+# Sidebar
+sidebar_width = "17rem"
+sidebar_background = "#f6f8fa"
+toc_title = "On this page"
+# Deepest heading level listed in the sidebar (1-6).
+toc_depth = 3
+# Entries deeper than this level start hidden (the current section's
+# branch is always expanded). Set to 6 to start fully expanded.
+collapse_depth = 2
+# Sidebar heading; empty uses the document title.
+site_name = ""

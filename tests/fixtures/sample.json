@@ -1,0 +1,309 @@
+{
+ "schema": {
+  "major": 2,
+  "minor": 0
+ },
+ "meta": {
+  "author": "Ada Lovelace",
+  "date": "2026-12-04",
+  "description": "Every basic element, once.",
+  "subtitle": "A guided tour",
+  "tags": [
+   "rust",
+   "typst"
+  ],
+  "title": "Theme <Sample> & Co"
+ },
+ "ast": [
+  {
+   "children": [
+    {
+     "t": "text",
+     "text": "Introduction"
+    }
+   ],
+   "level": 1,
+   "t": "heading"
+  },
+  {
+   "children": [
+    {
+     "t": "text",
+     "text": "Some "
+    },
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "emphasis"
+      }
+     ],
+     "t": "em"
+    },
+    {
+     "t": "text",
+     "text": ", "
+    },
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "strong"
+      }
+     ],
+     "t": "strong"
+    },
+    {
+     "t": "text",
+     "text": ", "
+    },
+    {
+     "t": "code_span",
+     "text": "inline code"
+    },
+    {
+     "t": "text",
+     "text": " and a "
+    },
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "link"
+      }
+     ],
+     "href": "https://example.com",
+     "t": "link",
+     "title": ""
+    },
+    {
+     "t": "text",
+     "text": "."
+    }
+   ],
+   "t": "paragraph"
+  },
+  {
+   "children": [
+    {
+     "t": "text",
+     "text": "Details"
+    }
+   ],
+   "level": 2,
+   "t": "heading"
+  },
+  {
+   "children": [
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "A note callout."
+      }
+     ],
+     "t": "paragraph"
+    }
+   ],
+   "kind": "note",
+   "t": "blockquote"
+  },
+  {
+   "children": [
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "A plain quote."
+      }
+     ],
+     "t": "paragraph"
+    }
+   ],
+   "t": "blockquote"
+  },
+  {
+   "items": [
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "first item"
+      }
+     ],
+     "t": "list_item"
+    },
+    {
+     "children": [
+      {
+       "checked": true,
+       "t": "task_marker"
+      },
+      {
+       "t": "text",
+       "text": "done item"
+      }
+     ],
+     "t": "list_item"
+    }
+   ],
+   "ordered": false,
+   "t": "list"
+  },
+  {
+   "items": [
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "one"
+      }
+     ],
+     "t": "list_item"
+    },
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "two"
+      }
+     ],
+     "t": "list_item"
+    }
+   ],
+   "ordered": true,
+   "start": 1,
+   "t": "list"
+  },
+  {
+   "align": [
+    "none",
+    "none"
+   ],
+   "headers": [
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "Name"
+      }
+     ],
+     "t": "_cell"
+    },
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "Value"
+      }
+     ],
+     "t": "_cell"
+    }
+   ],
+   "rows": [
+    [
+     {
+      "children": [
+       {
+        "t": "text",
+        "text": "a"
+       }
+      ],
+      "t": "_cell"
+     },
+     {
+      "children": [
+       {
+        "t": "text",
+        "text": "1"
+       }
+      ],
+      "t": "_cell"
+     }
+    ]
+   ],
+   "t": "table"
+  },
+  {
+   "name": "rust",
+   "raw": "fn main() { println!(\"hi\"); }",
+   "t": "fenced"
+  },
+  {
+   "children": [
+    {
+     "t": "text",
+     "text": "Deep section"
+    }
+   ],
+   "level": 3,
+   "t": "heading"
+  },
+  {
+   "children": [
+    {
+     "t": "text",
+     "text": "Inline math "
+    },
+    {
+     "src": "x^2 + y^2",
+     "t": "math_inline"
+    },
+    {
+     "t": "text",
+     "text": " and a footnote"
+    },
+    {
+     "label": "1",
+     "t": "footnote_ref"
+    },
+    {
+     "t": "text",
+     "text": "."
+    }
+   ],
+   "t": "paragraph"
+  },
+  {
+   "src": "\nE = m c^2\n",
+   "t": "math_block"
+  },
+  {
+   "children": [
+    {
+     "children": [
+      {
+       "t": "text",
+       "text": "The footnote text."
+      }
+     ],
+     "t": "paragraph"
+    }
+   ],
+   "label": "1",
+   "t": "footnote_def"
+  },
+  {
+   "t": "hr"
+  },
+  {
+   "children": [
+    {
+     "t": "text",
+     "text": "Conclusion"
+    }
+   ],
+   "level": 1,
+   "t": "heading"
+  },
+  {
+   "children": [
+    {
+     "t": "text",
+     "text": "Done."
+    }
+   ],
+   "t": "paragraph"
+  }
+ ]
+}

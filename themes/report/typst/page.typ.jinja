@@ -1,0 +1,113 @@
+// MarkPlus `report` theme: Typst page (compiled to PDF by markplus_render).
+// `partials/setup.typ.jinja` and the base element styling come from `simple`.
+{% include "partials/setup.typ.jinja" %}
+{%- set title = meta.title if meta and meta.title else "Document" %}
+
+#set document(
+  title: "{{ title | safe_typst_str }}",
+  {%- if meta and meta.author %}
+  author: "{{ meta.author | string | safe_typst_str }}",
+  {%- endif %}
+)
+
+#let mp-report-title = "{{ title | safe_typst_str }}"
+#let mp-report-accent = mp-color("accent", rgb("#1f3a5f"))
+#let mp-report-muted = mp-color("muted_color", rgb("#6b6b70"))
+
+#set page(
+  paper: mp-str("paper", "a4"),
+  margin: mp-length("margin", 2.5cm),
+  numbering: "1",
+  // Running header: title left, current level-1 section right; not on pages
+  // where a level-1 heading starts.
+  header: context {
+    let page-no = here().page()
+    let starts = query(heading.where(level: 1)).any(h => h.location().page() == page-no)
+    if mp-bool("running_header", true) and not starts {
+      let before = query(selector(heading.where(level: 1)).before(here()))
+      set text(size: 0.85em, fill: mp-report-muted)
+      grid(
+        columns: (1fr, auto),
+        gutter: 1em,
+        mp-report-title,
+        if before.len() > 0 { before.last().body } else { [] },
+      )
+      v(-0.5em)
+      line(length: 100%, stroke: 0.4pt + mp-report-muted.lighten(50%))
+    }
+  },
+  // Footer: optional text left, page number right.
+  footer: context {
+    set text(size: 0.85em, fill: mp-report-muted)
+    mp-str("footer_text", "")
+    h(1fr)
+    counter(page).display()
+  },
+)
+
+#set text(
+  font: mp-fonts("body_font", mp-serif-fonts),
+  size: mp-length("font_size", 11pt),
+  lang: mp-lang(),
+  fill: mp-color("text_color", luma(20)),
+)
+
+#set par(justify: mp-bool("justify", true), leading: mp-length("leading", 0.68em))
+
+// Theme and plugin preambles (`#set` / `#show` rules, definitions).
+{% for p in assets.preamble %}
+{{ p | safe }}
+{% endfor %}
+
+{%- block cover %}
+{%- if theme.cover and meta and meta.title %}
+// ── Cover page ─────────────────────────────────────────────────────────────
+#page(numbering: none, header: none, footer: none)[
+  #set par(justify: false)
+  #if mp-str("organization", none) != none [
+    #text(size: 0.95em, weight: "bold", tracking: 0.08em, fill: mp-report-accent)[#upper(mp-str("organization", ""))]
+  ]
+  #v(1fr)
+  #block(width: 100%, inset: (left: 1.2em, y: 0.6em), stroke: (left: 4pt + mp-report-accent))[
+    #text(font: mp-fonts("heading_font", mp-serif-fonts), size: 2.6em, weight: "bold", fill: mp-report-accent)[{{ meta.title | safe_typst }}]
+    {%- if meta.subtitle %}
+    #v(0.4em)
+    #text(size: 1.4em)[{{ meta.subtitle | safe_typst }}]
+    {%- endif %}
+  ]
+  {%- if meta.description %}
+  #v(1em)
+  #block(width: 85%)[#text(fill: mp-report-muted)[{{ meta.description | safe_typst }}]]
+  {%- endif %}
+  #v(2fr)
+  {%- if meta.author %}
+  #text(size: 1.15em)[{{ meta.author | string | safe_typst }}]
+  {%- endif %}
+  {%- if meta.date %}
+  #linebreak()
+  #text(fill: mp-report-muted)[{{ meta.date | date_fmt | safe_typst }}]
+  {%- endif %}
+  {%- if meta.tags %}
+  #linebreak()
+  #text(size: 0.9em, fill: mp-report-accent)[{% for tag in meta.tags %}{{ tag | safe_typst }}{% if not loop.last %} · {% endif %}{% endfor %}]
+  {%- endif %}
+]
+#counter(page).update(1)
+{%- endif %}
+{%- endblock %}
+
+{%- block toc %}
+{%- if theme.show_toc and toc %}
+// ── Contents (roman page numbers) ──────────────────────────────────────────
+#set page(numbering: "i")
+#counter(page).update(1)
+#outline(title: "{{ theme.toc_title | default('Contents') | safe_typst_str }}", depth: mp-int("toc_depth", 3), indent: auto)
+#set page(numbering: "1")
+#counter(page).update(1)
+{%- endif %}
+{%- endblock %}
+
+// ── Body ───────────────────────────────────────────────────────────────────
+{% block content %}
+{{ body | safe }}
+{% endblock %}

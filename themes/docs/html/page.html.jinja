@@ -1,0 +1,39 @@
+{% extends "base.html.jinja" %}
+{#- `docs`: sidebar table of contents + content column. `base.html.jinja`
+    and the partials are inherited from `paper` (theme.toml `extends`). -#}
+{% block body_class %}mp-page mp-docs{% endblock %}
+{% block layout %}
+{%- set toc_title = theme.toc_title | default('On this page') %}
+{%- set depth = theme.toc_depth | default(3) | int %}
+<div class="mp-docs-layout">
+  <button class="mp-sidebar-toggle" type="button" aria-controls="mp-sidebar" aria-expanded="false">
+    <span aria-hidden="true">&#9776;</span> {{ toc_title }}
+  </button>
+  <aside class="mp-sidebar" id="mp-sidebar">
+    <div class="mp-site-name">
+      {%- if theme.site_name %}{{ theme.site_name | safe_html }}
+      {%- elif meta and meta.title %}{{ meta.title | safe_html }}
+      {%- else %}Documentation{% endif -%}
+    </div>
+    {%- if toc %}
+    <nav class="mp-toc" aria-label="{{ toc_title }}" data-collapse-depth="{{ theme.collapse_depth | default(2) | int }}">
+      <p class="mp-toc-title">{{ toc_title }}</p>
+      <ul class="mp-toc-list">
+        {%- for entry in toc if entry.level <= depth %}
+        <li class="mp-toc-item mp-toc-level-{{ entry.level }}" data-level="{{ entry.level }}"><a class="mp-toc-link" href="#{{ entry.slug }}">{{ entry.text | safe_html }}</a></li>
+        {%- endfor %}
+      </ul>
+    </nav>
+    {%- endif %}
+  </aside>
+  <main class="mp-docs-main">
+    <article class="mp-article">
+      {% include "partials/header.html.jinja" %}
+      <div class="mp-body">
+{{ body | safe }}
+      </div>
+      {% include "partials/footer.html.jinja" %}
+    </article>
+  </main>
+</div>
+{% endblock %}

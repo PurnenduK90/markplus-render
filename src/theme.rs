@@ -219,25 +219,7 @@ impl ThemeBundle {
 
     /// The built-in `default` theme, embedded in the crate.
     pub fn builtin_default() -> Self {
-        let manifest = ThemeManifest::from_toml_str(include_str!("../themes/default/theme.toml"))
-            .expect("built-in theme.toml is valid");
-        let mut html_assets = Assets::default();
-        html_assets.push_css(include_str!("../themes/default/html/theme.css"));
-        let mut typst_assets = Assets::default();
-        typst_assets.push_preamble(include_str!("../themes/default/typst/theme.typ"));
-        Self::new(manifest)
-            .with_set(
-                Target::Html,
-                ThemeSet::new()
-                    .with_page(include_str!("../themes/default/html/page.html.jinja"))
-                    .with_assets(html_assets),
-            )
-            .with_set(
-                Target::Typst,
-                ThemeSet::new()
-                    .with_page(include_str!("../themes/default/typst/page.typ.jinja"))
-                    .with_assets(typst_assets),
-            )
+        crate::themes::builtin_default()
     }
 
     /// Load a theme from `dir` (see the module docs for the layout).
@@ -266,6 +248,65 @@ impl ThemeBundle {
             }
         }
         Ok(bundle)
+    }
+}
+
+/// What a file in a theme's `html/` or `typst/` directory is for. The same
+/// rules apply to themes on disk and to the embedded ones.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FileKind {
+    Page,
+    Template,
+    Css,
+    Js,
+    Preamble,
+    Font,
+}
+
+impl FileKind {
+    /// The kind of `path` (relative to the target's directory), or `None` for
+    /// a file themes do not use.
+    pub(crate) fn of(target: Target, path: &str) -> Option<Self> {
+        if path == page_file(target) {
+            return Some(Self::Page);
+        }
+        let ext = path.rsplit_once('.')?.1.to_ascii_lowercase();
+        match (target, ext.as_str()) {
+            (_, "jinja") => Some(Self::Template),
+            (Target::Html, "css") => Some(Self::Css),
+            (Target::Html, "js") => Some(Self::Js),
+            (Target::Typst, "typ") => Some(Self::Preamble),
+            (Target::Typst, "ttf" | "otf" | "ttc" | "otc") => Some(Self::Font),
+            _ => None,
+        }
+    }
+}
+
+impl ThemeSet {
+    /// Add one file, already classified by [`FileKind::of`]. Assets keep the
+    /// order in which they are added.
+    pub(crate) fn add_file(
+        &mut self,
+        kind: FileKind,
+        path: &str,
+        bytes: Vec<u8>,
+    ) -> Result<(), std::string::FromUtf8Error> {
+        if kind == FileKind::Font {
+            self.fonts.push(bytes);
+            return Ok(());
+        }
+        let text = String::from_utf8(bytes)?;
+        match kind {
+            FileKind::Page => self.page = Some(text),
+            FileKind::Template => {
+                self.templates.insert(path.to_string(), text);
+            }
+            FileKind::Css => self.assets.push_css(text),
+            FileKind::Js => self.assets.push_js(text),
+            FileKind::Preamble => self.assets.push_preamble(text),
+            FileKind::Font => unreachable!("handled above"),
+        }
+        Ok(())
     }
 }
 
@@ -461,11 +502,9 @@ impl ThemeRegistry {
 mod fs_load {
     use std::path::{Path, PathBuf};
 
-    use super::{ThemeSet, page_file};
+    use super::{FileKind, ThemeSet};
     use crate::error::RenderError;
     use crate::target::Target;
-
-    const FONT_EXTS: [&str; 4] = ["ttf", "otf", "ttc", "otc"];
 
     pub(super) fn load_set(dir: &Path, target: Target) -> Result<ThemeSet, RenderError> {
         let mut files = Vec::new();
@@ -485,29 +524,14 @@ mod fs_load {
 
         let mut set = ThemeSet::new();
         for (name, path) in rel {
-            let ext = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            let read = || {
-                std::fs::read_to_string(&path)
-                    .map_err(|e| RenderError::Io(format!("failed to read {path:?}: {e}")))
+            let Some(kind) = FileKind::of(target, &name) else {
+                continue;
             };
-            match (target, ext.as_str()) {
-                _ if name == page_file(target) => set.page = Some(read()?),
-                (_, "jinja") => {
-                    set.templates.insert(name, read()?);
-                }
-                (Target::Html, "css") => set.assets.push_css(read()?),
-                (Target::Html, "js") => set.assets.push_js(read()?),
-                (Target::Typst, "typ") => set.assets.push_preamble(read()?),
-                (Target::Typst, e) if FONT_EXTS.contains(&e) => set.fonts.push(
-                    std::fs::read(&path)
-                        .map_err(|e| RenderError::Io(format!("failed to read {path:?}: {e}")))?,
-                ),
-                _ => {}
-            }
+            let err = |e: &dyn std::fmt::Display| {
+                RenderError::Io(format!("failed to read {path:?}: {e}"))
+            };
+            let bytes = std::fs::read(&path).map_err(|e| err(&e))?;
+            set.add_file(kind, &name, bytes).map_err(|e| err(&e))?;
         }
         Ok(set)
     }

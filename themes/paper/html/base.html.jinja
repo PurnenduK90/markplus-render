@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+{# Shared HTML skeleton of the `paper` theme (and of themes extending it,
+    such as `docs`). Pages extend it with {% extends "base.html.jinja" %}
+    and fill the `layout` block. -#}
+<html lang="{{ theme.lang | default('en') }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="generator" content="MarkPlus">
+  <title>{% block title %}{% if meta and meta.title %}{{ meta.title | safe_html }}{% else %}Document{% endif %}{% endblock %}</title>
+  {%- if meta and meta.description %}
+  <meta name="description" content="{{ meta.description | safe_html }}">
+  {%- endif %}
+  {%- if meta and meta.author %}
+  <meta name="author" content="{{ meta.author | safe_html }}">
+  {%- endif %}
+  <style>
+    :root {
+      {%- for key in theme %}{% if (theme[key] is string and theme[key] != "") or theme[key] is number %}
+      --mp-{{ key | css_ident }}: {{ theme[key] | css_value }};
+      {%- endif %}{% endfor %}
+    }
+  </style>
+  {%- for css in assets.css %}
+  <style>
+{{ css | safe }}
+  </style>
+  {%- endfor %}
+  {%- block head_extra %}{% endblock %}
+</head>
+<body class="{% block body_class %}mp-page{% endblock %}">
+{% block layout %}{% endblock %}
+{%- for js in assets.js %}
+<script>
+{{ js | safe }}
+</script>
+{%- endfor %}
+</body>
+</html>

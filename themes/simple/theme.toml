@@ -1,0 +1,41 @@
+# `simple`: a clean single-column PDF document (Typst target).
+#
+# Variables reach Typst as the `mp-theme` dictionary (strings, numbers and
+# booleans keep their types), read through the helpers defined in
+# `typst/partials/setup.typ.jinja` (`mp-str`, `mp-bool`, `mp-length`,
+# `mp-color`, `mp-fonts`). Invalid lengths or colours fall back to the
+# defaults instead of failing the compile.
+#
+# Fonts: the defaults are the open-source fonts that ship with
+# `markplus_render` (feature `pdf-fonts`, from `typst-assets`): Libertinus
+# Serif, New Computer Modern and DejaVu Sans Mono. A font variable may hold a
+# comma-separated list; the embedded fonts are always appended as fallbacks.
+
+name = "simple"
+description = "Clean single-column PDF: Libertinus Serif, title block, page numbers, optional contents."
+version = "0.1.0"
+
+[variables]
+lang = "en"
+# Page
+paper = "a4"
+margin = "2.4cm"
+page_numbers = true
+# Type
+font_size = "11pt"
+leading = "0.68em"
+justify = true
+body_font = "Libertinus Serif"
+heading_font = "Libertinus Serif"
+mono_font = "DejaVu Sans Mono"
+# Colours (hex)
+text_color = "#1d1d1f"
+accent = "#7a2a2a"
+muted_color = "#6b6b70"
+code_background = "#f4f2ee"
+# Headings: a Typst numbering pattern such as "1." or "1.1"; empty = none.
+heading_numbering = ""
+# Contents
+show_toc = false
+toc_title = "Contents"
+toc_depth = 3

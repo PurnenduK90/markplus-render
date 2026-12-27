@@ -6,6 +6,7 @@ docs:
 
 - [README](../README.md): overview, theme layout, plugin API, safety model;
 - [template-context.md](template-context.md): what page templates receive;
+- [themes.md](themes.md): the built-in themes and their variables;
 - [creating-a-theme.md](https://github.com/PurnenduK90/markplus-themes/blob/main/docs/creating-a-theme.md);
 - [creating-a-plugin.md](https://github.com/PurnenduK90/markplus-plugins/blob/main/docs/creating-a-plugin.md).
 
@@ -30,7 +31,7 @@ use markplus_render::{RenderEngine, SiteAsset};
 let engine = RenderEngine::builder().build_with_templates(Default::default())?;
 ```
 
-The built-in `default` theme is always there. Common builder options:
+The minimal `default` theme is always there. Common builder options:
 
 | Builder method | Does |
 |---|---|
@@ -43,10 +44,10 @@ The built-in `default` theme is always there. Common builder options:
 | `with_remote_packages(true)` | Allow Typst `@preview` packages (off by default) |
 | `build()` / `build_with_templates(map)` | Build; `build` also loads `with_templates`' directory |
 
-With the curated themes and plugins:
+With the built-in themes and the everyday plugins:
 
 ```rust
-let builder = markplus_themes::register_default_themes(RenderEngine::builder());
+let builder = markplus_render::themes::register_default_themes(RenderEngine::builder());
 let engine = markplus_plugins::register_default_render_plugins(builder)
     .build_with_templates(Default::default())?;
 ```
@@ -90,8 +91,8 @@ From Typst source you made yourself: `compile_pdf(src)`,
 `compile_pdf_with_fonts(src, &fonts)`.
 
 - **Fonts:** the engine's fonts first, then the theme's `typst/fonts/`, then
-  system fonts. The `markplus_themes` crate embeds fonts so PDFs don't
-  depend on the host.
+  system fonts. `register_default_themes` adds embedded fonts
+  (feature `pdf-fonts`), so PDFs don't depend on the host.
 - **Images:** only image files under the image root are read; anything else
   (missing, remote, outside the root) becomes a placeholder plus a warning.
   Without `PdfOptions`, every image is a placeholder.

@@ -1,0 +1,84 @@
+// ── Theme variables ────────────────────────────────────────────────────────
+// theme.toml [variables] < the document's `theme:` table < engine overrides.
+// Types are kept: strings, numbers and booleans.
+#let mp-theme = (:)
+{%- for key in theme %}{% set v = theme[key] %}
+{%- if v is boolean %}
+#mp-theme.insert("{{ key | safe_typst_str }}", {% if v %}true{% else %}false{% endif %})
+{%- elif v is number %}
+#mp-theme.insert("{{ key | safe_typst_str }}", {{ v }})
+{%- elif v is string %}
+#mp-theme.insert("{{ key | safe_typst_str }}", "{{ v | safe_typst_str }}")
+{%- endif %}
+{%- endfor %}
+
+// ── Helpers: typed reads with defaults (invalid values fall back) ──────────
+#let mp-serif-fonts = ("Libertinus Serif", "New Computer Modern")
+#let mp-mono-fallback = ("DejaVu Sans Mono",)
+
+#let mp-str(key, default) = {
+  let v = mp-theme.at(key, default: none)
+  if type(v) == str and v.trim() != "" { v.trim() } else { default }
+}
+
+#let mp-bool(key, default) = {
+  let v = mp-theme.at(key, default: none)
+  if type(v) == bool {
+    v
+  } else if type(v) == int or type(v) == float {
+    v != 0
+  } else if type(v) == str and v.trim() != "" {
+    lower(v.trim()) in ("true", "yes", "on", "1")
+  } else {
+    default
+  }
+}
+
+#let mp-int(key, default) = {
+  let v = mp-theme.at(key, default: none)
+  if type(v) == int {
+    v
+  } else if type(v) == float {
+    int(v)
+  } else if type(v) == str and v.trim().match(regex("^[0-9]+$")) != none {
+    int(v.trim())
+  } else {
+    default
+  }
+}
+
+// "11pt", "2.4cm", "0.7em", "12mm", "1in"; a bare number means points.
+#let mp-length(key, default) = {
+  let v = mp-theme.at(key, default: none)
+  if type(v) == int or type(v) == float { return v * 1pt }
+  if type(v) != str { return default }
+  let m = v.trim().match(regex("^([0-9]+(?:[.][0-9]+)?) *(pt|mm|cm|in|em)$"))
+  if m == none { return default }
+  float(m.captures.at(0)) * (pt: 1pt, mm: 1mm, cm: 1cm, "in": 1in, em: 1em).at(m.captures.at(1))
+}
+
+// "#rgb", "#rgba", "#rrggbb" or "#rrggbbaa".
+#let mp-color(key, default) = {
+  let v = mp-str(key, none)
+  if v != none and v.match(regex("^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")) != none {
+    rgb(v)
+  } else {
+    default
+  }
+}
+
+// A comma-separated font list from `key`, followed by `fallback`.
+#let mp-fonts(key, fallback) = {
+  let v = mp-str(key, none)
+  let named = if v == none { () } else { v.split(",").map(s => s.trim()).filter(s => s != "") }
+  named + fallback
+}
+
+// Two- or three-letter language code, else "en".
+#let mp-lang() = {
+  let v = mp-str("lang", "en")
+  if v.match(regex("^[a-zA-Z]{2,3}$")) != none { lower(v) } else { "en" }
+}
+
+// Heading numbering pattern, or none when empty.
+#let mp-heading-numbering = mp-str("heading_numbering", none)

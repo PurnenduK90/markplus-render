@@ -26,6 +26,8 @@ html-escape = "0.2.14"
 minijinja   = { version = "2", default-features = false, features = ["builtins", "serde", "multi_template"] }
 # theme.toml manifests (pure Rust, WASM-safe)
 toml        = { version = "0.8", default-features = false, features = ["parse"] }
+# Open-source fonts for the built-in PDF themes, as static bytes (`pdf-fonts`).
+typst-assets = { version = "0.14", features = ["fonts"], optional = true }
 
 # ---------------------------------------------------------------------------
 # Optional wasm-bindgen glue (enabled by `--features wasm`)
@@ -49,10 +51,12 @@ typst-kit    = { version = "0.14", features = ["fonts"], optional = true }
 # Features
 # ---------------------------------------------------------------------------
 [features]
-# default: native HTML + Typst + in-process PDF compilation
-default = ["pdf"]
+# default: native HTML + Typst + in-process PDF compilation with embedded fonts
+default = ["pdf", "pdf-fonts"]
 # pdf: enables Typst PDF compilation via typst / typst-as-lib (native only)
 pdf = ["dep:typst", "dep:typst-as-lib", "dep:typst-pdf", "dep:typst-kit"]
+# pdf-fonts: embeds the fonts the built-in PDF themes name (about 9 MB), so PDFs need no host fonts
+pdf-fonts = ["dep:typst-assets"]
 # wasm: adds wasm-bindgen exports cleanly without Typst/font/FS overhead
 wasm = ["dep:wasm-bindgen", "dep:web-sys", "dep:serde-wasm-bindgen", "dep:console_error_panic_hook", "dep:js-sys"]
 

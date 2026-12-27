@@ -41,6 +41,7 @@ pub mod postprocess;
 pub mod render;
 pub mod target;
 pub mod theme;
+pub mod themes;
 
 #[cfg(feature = "wasm")]
 pub mod wasm;

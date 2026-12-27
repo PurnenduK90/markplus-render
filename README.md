@@ -10,7 +10,7 @@ Consumes a standalone AST `v2.0` [`SiteAsset`](https://github.com/PurnenduK90/ma
 | **Typst source** | AST `v2.0` → MiniJinja `*.typ.jinja` template (or body markup) → `.typ` string |
 | **PDF (native)** | Typst source → `typst-as-lib` (`pdf` feature) → `%PDF-` bytes |
 
-**Guides:** [usage](https://github.com/PurnenduK90/markplus-render/blob/main/docs/usage.md) · [template context](https://github.com/PurnenduK90/markplus-render/blob/main/docs/template-context.md) · [creating a theme](https://github.com/PurnenduK90/markplus-themes/blob/main/docs/creating-a-theme.md) · [creating a plugin](https://github.com/PurnenduK90/markplus-plugins/blob/main/docs/creating-a-plugin.md)
+**Guides:** [usage](https://github.com/PurnenduK90/markplus-render/blob/main/docs/usage.md) · [template context](https://github.com/PurnenduK90/markplus-render/blob/main/docs/template-context.md) · [built-in themes](https://github.com/PurnenduK90/markplus-render/blob/main/docs/themes.md) · [creating a theme](https://github.com/PurnenduK90/markplus-themes/blob/main/docs/creating-a-theme.md) · [creating a plugin](https://github.com/PurnenduK90/markplus-plugins/blob/main/docs/creating-a-plugin.md)
 
 ## Quick start
 
@@ -31,6 +31,7 @@ let (pdf_bytes, warnings) = engine.compile_pdf_with_warnings(&typst_src)?;
 | Feature | Default | Description |
 |---|---|---|
 | `pdf` | ✓ | Enables Typst-to-PDF compilation via `typst` / `typst-as-lib` (native only) |
+| `pdf-fonts` | ✓ | Embeds the open-source fonts the built-in PDF themes name (about 9 MB), so PDFs need no host fonts |
 | `wasm` | off | Adds `wasm-bindgen` exports cleanly without Typst/font/FS overhead (`--no-default-features --features wasm`) |
 
 ## Themes & PDF
@@ -40,21 +41,25 @@ with one set per target: CSS/JS for HTML, `#set`/`#show` rules (a Typst
 preamble) and fonts for Typst/PDF. Plugins render their own nodes on top and
 add their assets **after** the theme's (deduplicated).
 
-The built-in `default` theme is embedded in the crate, so an engine works with
-no templates or themes directory:
+The themes `paper`, `docs` (HTML), `simple` and `report` (PDF) are
+[built in](https://github.com/PurnenduK90/markplus-render/blob/main/docs/themes.md), so an engine works with no
+templates or themes directory. `register_default_themes` adds them; without it
+an engine has only the minimal `default` theme:
 
 ```rust
-let engine = RenderEngine::builder()
+use markplus_render::themes::register_default_themes;
+
+let engine = register_default_themes(RenderEngine::builder())
     .with_themes_dir("themes")              // native: <dir>/<name>/theme.toml ...
     .with_theme_bundle(my_bundle)           // or register in memory (also WASM)
     .with_theme_variable("accent", "#c00")  // engine-wide override
     .build()?;
 
-let html = engine.render_html_with_theme(&asset, "default")?;
-let typ  = engine.render_typst_with_theme(&asset, "paper")?;
+let html = engine.render_html_with_theme(&asset, "paper")?;
+let typ  = engine.render_typst_with_theme(&asset, "simple")?;
 let page = engine.render_with_theme(&asset, Target::Html, "paper")?;
 #[cfg(feature = "pdf")]
-let pdf  = engine.render_pdf_with_theme(&asset, "paper")?;   // theme fonts included
+let pdf  = engine.render_pdf_with_theme(&asset, "report")?;   // theme fonts included
 ```
 
 ### Theme directory layout

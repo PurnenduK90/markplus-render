@@ -1,0 +1,128 @@
+/* MarkPlus `docs` theme: sidebar layout on top of `paper`'s element styling
+   (paper's theme.css comes first in the page). */
+
+.mp-docs-layout {
+  display: grid;
+  grid-template-columns: var(--mp-sidebar-width, 17rem) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* Sidebar */
+.mp-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 1.75rem 1.25rem 2rem;
+  background: var(--mp-sidebar-background, #f6f8fa);
+  border-right: 1px solid var(--mp-rule-color, #d1d9e0);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.mp-site-name { font-weight: 700; font-size: 1.05rem; margin: 0 0 1.25rem; color: var(--mp-text-color, #1f2328); }
+.mp-docs .mp-toc { margin: 0; padding: 0; border: 0; background: none; }
+.mp-docs .mp-toc-title {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--mp-muted-color, #59636e); margin: 0 0 0.6rem;
+}
+.mp-toc-list { list-style: none; margin: 0; padding: 0; }
+.mp-toc-item { position: relative; margin: 0; }
+.mp-toc-item[hidden] { display: none; }
+.mp-toc-link {
+  display: block;
+  padding: 0.28rem 0.5rem 0.28rem 0.75rem;
+  border-left: 2px solid transparent;
+  border-radius: 0 4px 4px 0;
+  color: var(--mp-muted-color, #59636e);
+  text-decoration: none;
+}
+.mp-toc-link:hover { color: var(--mp-text-color, #1f2328); background: rgba(127, 127, 127, 0.08); text-decoration: none; }
+.mp-toc-link.is-active {
+  color: var(--mp-accent, #0969da);
+  border-left-color: var(--mp-accent, #0969da);
+  font-weight: 600;
+  background: rgba(127, 127, 127, 0.06);
+}
+.mp-docs .mp-toc-level-1 > .mp-toc-link { font-weight: 600; color: var(--mp-text-color, #1f2328); }
+.mp-docs .mp-toc-level-2 { padding-left: 0.75rem; }
+.mp-docs .mp-toc-level-3 { padding-left: 1.5rem; }
+.mp-docs .mp-toc-level-4, .mp-docs .mp-toc-level-5, .mp-docs .mp-toc-level-6 { padding-left: 2.25rem; }
+
+/* Collapse toggles (added by theme.js to entries with children) */
+.mp-toc-toggle {
+  position: absolute;
+  left: -0.9rem;
+  top: 0.3rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mp-muted-color, #59636e);
+  cursor: pointer;
+  font: inherit;
+  line-height: 1;
+}
+.mp-toc-toggle::before { content: "\25B8"; display: inline-block; transition: transform 0.15s ease; }
+.mp-toc-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+.mp-docs .mp-toc-level-2 > .mp-toc-toggle { left: -0.15rem; }
+.mp-docs .mp-toc-level-3 > .mp-toc-toggle { left: 0.6rem; }
+
+/* Content */
+.mp-docs-main { padding: 2.5rem 2.5rem 4rem; min-width: 0; }
+.mp-docs .mp-article { max-width: var(--mp-max-width, 48rem); margin: 0; }
+.mp-docs .mp-header { margin-bottom: 2rem; }
+.mp-docs .mp-title { font-size: 2.1em; }
+.mp-docs .mp-subtitle { font-style: normal; }
+.mp-docs h1, .mp-docs h2 { padding-bottom: 0.3em; border-bottom: 1px solid var(--mp-rule-color, #d1d9e0); }
+.mp-docs .mp-title { border-bottom: 0; }
+.mp-docs h1, .mp-docs h2, .mp-docs h3, .mp-docs h4 { font-weight: 600; }
+.mp-docs blockquote { font-style: normal; }
+
+/* Mobile: the sidebar becomes a drawer opened by the toggle button */
+.mp-sidebar-toggle { display: none; }
+
+@media (max-width: 52rem) {
+  .mp-docs-layout { display: block; }
+  .mp-sidebar-toggle {
+    display: inline-flex;
+    gap: 0.4em;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    width: 100%;
+    padding: 0.7rem 1.1rem;
+    border: 0;
+    border-bottom: 1px solid var(--mp-rule-color, #d1d9e0);
+    background: var(--mp-background, #fff);
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mp-sidebar {
+    position: fixed;
+    z-index: 10;
+    top: 0;
+    left: 0;
+    width: min(85vw, var(--mp-sidebar-width, 17rem));
+    padding-top: 3.5rem;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: none;
+  }
+  .mp-docs.mp-sidebar-open .mp-sidebar { transform: none; box-shadow: 0 0 2rem rgba(0, 0, 0, 0.2); }
+  .mp-docs-main { padding: 1.5rem 1.1rem 3rem; }
+}
+
+@media print {
+  .mp-sidebar, .mp-sidebar-toggle { display: none; }
+  .mp-docs-layout { display: block; }
+  .mp-docs-main { padding: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-sidebar, .mp-toc-toggle::before { transition: none; }
+}
