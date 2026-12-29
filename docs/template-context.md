@@ -15,7 +15,7 @@ building a theme, see
 | `body` | string | The document, already rendered for this target (HTML or Typst) |
 | `theme` | object | Theme variables, after overrides |
 | `assets` | object | `css`, `js`, `preamble`: lists of strings |
-| `plugin_data` | object or none | Document-level data from core plugins |
+| `plugin_data` | object or none | Document-level data from expand plugins |
 
 ### `meta`
 
@@ -93,7 +93,7 @@ plugin. Always output them; plugins depend on them:
 
 ### `plugin_data`
 
-Data core plugins attached to the document, e.g. `plugin_data.toc` from the
+Data that expand plugins (of the `markplus` crate) attached to the document, e.g. `plugin_data.toc` from the
 `toc` plugin, or `plugin_data.word_count` from a plugin of your own.
 
 ## Escaping

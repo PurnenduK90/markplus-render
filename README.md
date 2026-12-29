@@ -100,7 +100,7 @@ and assets/fonts are the parent's followed by the child's.
 
 | Variable | Content |
 |---|---|
-| `meta`, `toc`, `body`, `plugin_data` | front matter, headings, rendered body (`\| safe`), core plugin data |
+| `meta`, `toc`, `body`, `plugin_data` | front matter, headings, rendered body (`\| safe`), data from expand plugins |
 | `theme` | merged variables: theme `[variables]` → document `theme:` table → `with_theme_variable` (later wins) |
 | `assets` | `css`, `js`, `preamble`: theme assets first, then plugin assets |
 

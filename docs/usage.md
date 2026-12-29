@@ -100,9 +100,9 @@ From Typst source you made yourself: `compile_pdf(src)`,
 ## 5. Adjust the AST before rendering
 
 `PostProcessPipeline` runs `PostProcessor`s over the asset, e.g.
-`ImagePathRewriter` to rewrite image paths for a deployment. Core-side
-changes (data, checks, splicing files) belong in a `markplus_core`
-`CorePlugin` instead.
+`ImagePathRewriter` to rewrite image paths for a deployment. Changes
+that need data, checks or other files belong in an `ExpandPlugin` of the
+`markplus` crate instead.
 
 ## 6. WebAssembly
 

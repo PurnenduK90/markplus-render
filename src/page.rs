@@ -21,7 +21,7 @@
 //! | `meta` | the document's front matter (or none) |
 //! | `toc` | `[{level, text, slug}]` headings |
 //! | `body` | the rendered body (mark it `\| safe`) |
-//! | `plugin_data` | document-level `CorePlugin` data |
+//! | `plugin_data` | document-level data from expand plugins |
 //! | `theme` | merged theme variables (see [`crate::theme`]) |
 //! | `assets` | `{css, js, preamble}`: theme assets first, then plugin assets |
 

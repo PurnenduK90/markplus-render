@@ -40,7 +40,7 @@ pub struct SiteAsset {
     pub meta: Option<Value>,
     /// Ordered top-level MarkPlus block nodes.
     pub ast: Vec<Value>,
-    /// Optional document-level post-parse `CorePlugin` enrichment payload.
+    /// Optional document-level data added after parsing, such as by the expand plugins of `markplus`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plugin_data: Option<Map<String, Value>>,
 }
